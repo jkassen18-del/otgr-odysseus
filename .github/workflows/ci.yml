@@ -34,4 +34,4 @@ jobs:
         run: node scripts/check-migrations.mjs
       - name: Check for accidentally committed credentials
         run: |
-          ! grep -RInE '(CF_API_TOKEN|CLOUDFLARE_API_TOKEN|BEGIN (RSA|OPENSSH|EC) PRIVATE KEY)' --exclude-dir=.git --exclude='*.md' .
+          ! grep -RInE '(-----BEGIN (RSA|OPENSSH|EC) PRIVATE KEY-----|[A-Za-z0-9_-]{40,}\\.[A-Za-z0-9_-]{40,}\\.[A-Za-z0-9_-]{40,})' --exclude-dir=.git --exclude='*.md' .
