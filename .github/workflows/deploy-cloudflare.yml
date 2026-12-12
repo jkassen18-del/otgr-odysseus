@@ -22,12 +22,11 @@ concurrency:
 jobs:
   deploy-staging:
     name: Deploy staging
-    if: github.event_name == 'push' || inputs.target == 'staging'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.target == 'staging')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
       name: staging
-      url: https://odysseus-staging.workers.dev
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -43,12 +42,11 @@ jobs:
 
   deploy-production:
     name: Deploy production
-    if: github.event_name == 'workflow_dispatch' && inputs.target == 'production'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.target == 'production'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
       name: production
-      url: https://odysseus-prod.workers.dev
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
