@@ -15,6 +15,7 @@
     "staging": {
       "name": "odysseus-staging",
       "workers_dev": true,
+      "routes": [{ "pattern": "staging-odysseus.offthegroundrunning.co.za", "custom_domain": true }],
       "d1_databases": [{
         "binding": "DB",
         "database_name": "odysseus-staging",
@@ -25,6 +26,7 @@
     "production": {
       "name": "odysseus-prod",
       "workers_dev": true,
+      "routes": [{ "pattern": "odysseus.offthegroundrunning.co.za", "custom_domain": true }],
       "d1_databases": [{
         "binding": "DB",
         "database_name": "odysseus-prod",
