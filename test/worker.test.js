@@ -23,3 +23,22 @@ test("same-origin guard accepts same or absent origin", () => {
 test("same-origin guard rejects foreign origins", () => {
   assert.equal(isSameOrigin(new Request("https://odysseus.example/api", { headers: { origin: "https://attacker.example" } })), false);
 });
+
+import worker from "../src/index.js";
+import { verifyAccessJwt } from "../src/index.js";
+
+test("health endpoint is public and reveals only service status", async () => {
+  const response = await worker.fetch(new Request("https://odysseus.example/healthz"), {});
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ok", service: "odysseus" });
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
+});
+
+test("application routes fail closed without an Access assertion", async () => {
+  const response = await worker.fetch(new Request("https://odysseus.example/"), {});
+  assert.equal(response.status, 401);
+});
+
+test("JWT validation fails closed when Access configuration is absent", async () => {
+  await assert.rejects(verifyAccessJwt("not-a-jwt", {}, 1000), /not configured/);
+});
