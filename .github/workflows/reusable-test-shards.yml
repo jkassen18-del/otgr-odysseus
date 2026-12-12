@@ -1,0 +1,224 @@
+name: Reusable test shards
+
+on:
+  workflow_call:
+    inputs:
+      shard-count:
+        description: Number of parallel test shards.
+        required: false
+        type: number
+        default: 4
+      max-parallel:
+        description: Maximum shard jobs to run simultaneously.
+        required: false
+        type: number
+        default: 4
+      setup-command:
+        description: Optional Bash command to install dependencies or prepare test services.
+        required: false
+        type: string
+        default: ""
+      test-command:
+        description: Bash command to run. Supports {shard}, {total}, and {tests} placeholders.
+        required: true
+        type: string
+      test-files:
+        description: JSON array of test file or test-target strings to distribute (optional).
+        required: false
+        type: string
+        default: "[]"
+      durations-file:
+        description: Optional JSON file mapping test target strings to historical durations in seconds.
+        required: false
+        type: string
+        default: ""
+      working-directory:
+        description: Directory from which the test command runs.
+        required: false
+        type: string
+        default: "."
+      artifact-path:
+        description: Optional path/glob for per-shard reports or coverage output.
+        required: false
+        type: string
+        default: ""
+      aggregate-setup-command:
+        description: Optional Bash command to install tools needed for report/coverage merging.
+        required: false
+        type: string
+        default: ""
+      aggregate-command:
+        description: Optional Bash command to merge coverage/reports after artifacts are downloaded.
+        required: false
+        type: string
+        default: ""
+      runner:
+        description: GitHub-hosted runner label.
+        required: false
+        type: string
+        default: ubuntu-latest
+      timeout-minutes:
+        description: Timeout for each shard.
+        required: false
+        type: number
+        default: 20
+      retries:
+        description: Number of retries after the initial failed attempt (0-3).
+        required: false
+        type: number
+        default: 0
+    outputs:
+      shard-count:
+        description: Number of planned shards.
+        value: ${{ jobs.plan.outputs.shard_count }}
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan test shards
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      shard_count: ${{ steps.plan.outputs.shard_count }}
+    steps:
+      - name: Check out caller repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Build balanced shard plan
+        id: plan
+        env:
+          SHARD_COUNT: ${{ inputs.shard-count }}
+          TEST_FILES: ${{ inputs.test-files }}
+          DURATIONS_FILE: ${{ inputs.durations-file }}
+        run: |
+          args=(--shards "$SHARD_COUNT" --tests-json "$TEST_FILES")
+          if [[ -n "$DURATIONS_FILE" ]]; then
+            args+=(--durations "$DURATIONS_FILE")
+          fi
+          python3 scripts/sharding/plan_shards.py "${args[@]}" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test shard ${{ matrix.shard }}/${{ needs.plan.outputs.shard_count }}
+    needs: plan
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ inputs.max-parallel }}
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      SETUP_COMMAND: ${{ inputs.setup-command }}
+      TEST_COMMAND: ${{ inputs.test-command }}
+      SHARD: ${{ matrix.shard }}
+      TOTAL_SHARDS: ${{ needs.plan.outputs.shard_count }}
+      SHARD_TESTS_JSON: ${{ toJSON(matrix.tests) }}
+      WORKING_DIRECTORY: ${{ inputs.working-directory }}
+      RETRIES: ${{ inputs.retries }}
+    steps:
+      - name: Check out caller repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Prepare shard arguments
+        id: prepare
+        run: |
+          python3 - <<'PY'
+          import json, os, shlex
+          tests = json.loads(os.environ["SHARD_TESTS_JSON"])
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write("SHARD_TEST_ARGS=" + shlex.join(tests) + "\n")
+          PY
+      - name: Validate retry configuration
+        run: |
+          if [[ ! "$RETRIES" =~ ^[0-3]$ ]]; then
+            echo "retries must be between 0 and 3." >&2
+            exit 2
+          fi
+      - name: Prepare test environment
+        if: env.SETUP_COMMAND != ''
+        working-directory: ${{ inputs.working-directory }}
+        shell: bash
+        run: bash -eo pipefail -c "$SETUP_COMMAND"
+      - name: Run test shard (with bounded retries)
+        working-directory: ${{ inputs.working-directory }}
+        shell: bash
+        run: |
+          command="$TEST_COMMAND"
+          command="${command//\{shard\}/$SHARD}"
+          command="${command//\{total\}/$TOTAL_SHARDS}"
+          command="${command//\{tests\}/$SHARD_TEST_ARGS}"
+          attempt=0
+          max_attempts=$((RETRIES + 1))
+          until bash -eo pipefail -c "$command"; do
+            attempt=$((attempt + 1))
+            if (( attempt >= max_attempts )); then
+              echo "Shard $SHARD failed after $max_attempts attempt(s)." >&2
+              exit 1
+            fi
+            echo "Shard $SHARD failed; retrying ($attempt/$RETRIES)..."
+          done
+      - name: Upload shard reports
+        if: always() && inputs.artifact-path != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: shard-results-${{ matrix.shard }}
+          path: ${{ inputs.artifact-path }}
+          if-no-files-found: warn
+          retention-days: 7
+
+  aggregate:
+    name: Aggregate shard results
+    if: always() && needs.plan.result == 'success'
+    needs: [plan, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out caller repository
+        if: inputs.aggregate-command != ''
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Download shard reports
+        if: inputs.artifact-path != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: shard-results-*
+          path: shard-artifacts
+      - name: Prepare aggregation environment
+        if: inputs.aggregate-command != '' && inputs.aggregate-setup-command != ''
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          AGGREGATE_SETUP_COMMAND: ${{ inputs.aggregate-setup-command }}
+        shell: bash
+        run: bash -eo pipefail -c "$AGGREGATE_SETUP_COMMAND"
+      - name: Merge reports or coverage (optional)
+        if: inputs.aggregate-command != '' && inputs.artifact-path != ''
+        working-directory: ${{ inputs.working-directory }}
+        env:
+          AGGREGATE_COMMAND: ${{ inputs.aggregate-command }}
+          SHARD_ARTIFACTS_DIR: ${{ github.workspace }}/shard-artifacts
+        shell: bash
+        run: bash -eo pipefail -c "$AGGREGATE_COMMAND"
+      - name: Publish aggregate summary
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+          SHARD_COUNT: ${{ needs.plan.outputs.shard_count }}
+        run: |
+          {
+            echo "## Test shard summary"
+            echo
+            echo "- Planned shards: $SHARD_COUNT"
+            echo "- Matrix result: $TEST_RESULT"
+            echo "- Reports: downloaded per-shard under the `shard-artifacts/` directory when configured."
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$TEST_RESULT" != "success" ]]; then
+            echo "One or more test shards failed or were cancelled." >&2
+            exit 1
+          fi

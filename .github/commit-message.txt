@@ -1,0 +1,12 @@
+# Conventional Commit format:
+# type(scope): short description
+#
+# Examples:
+# feat(auth): add password reset
+# fix(api): handle missing resource
+# docs(readme): document local setup
+# test(users): cover invalid email
+# refactor(db): simplify connection handling
+# ci(actions): restrict workflow permissions
+#
+# Use imperative wording and keep the subject concise.

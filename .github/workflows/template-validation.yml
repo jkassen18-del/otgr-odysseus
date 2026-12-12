@@ -1,0 +1,56 @@
+name: Template validation
+
+on:
+  pull_request:
+    paths:
+      - "AGENTS.md"
+      - "README.md"
+      - ".agents/**"
+      - ".github/agents/**"
+      - ".github/copilot-instructions.md"
+      - "scripts/validate-template.py"
+      - "scripts/sharding/**"
+      - "docs/test-sharding.md"
+      - ".github/workflows/reusable-test-shards.yml"
+      - ".github/workflows/template-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "AGENTS.md"
+      - "README.md"
+      - ".agents/**"
+      - ".github/agents/**"
+      - ".github/copilot-instructions.md"
+      - "scripts/validate-template.py"
+      - "scripts/sharding/**"
+      - "docs/test-sharding.md"
+      - ".github/workflows/reusable-test-shards.yml"
+      - ".github/workflows/template-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: template-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate template structure
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Check whitespace errors
+        run: git diff HEAD^ HEAD --check
+      - name: Validate agent and skill metadata
+        run: python3 scripts/validate-template.py
+      - name: Test shard planner
+        run: python3 -m unittest discover -s scripts/sharding -p 'test_*.py'
+      - name: Smoke-test shard planner output
+        run: python3 scripts/sharding/plan_shards.py --shards 3 --tests-json '["tests/a.py","tests/b.py","tests/c.py"]'
