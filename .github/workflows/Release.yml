@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: write
-  actions: read
 
 concurrency:
   group: odysseus-release-main
@@ -30,6 +29,7 @@ jobs:
       - name: Publish next numbered release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -45,14 +45,14 @@ jobs:
 
           gh release create "$tag" \
             --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" \
+            --target "$VERIFIED_SHA" \
             --title "$title" \
             --generate-notes
 
           {
             echo "## $title published"
             echo "- Tag: $tag"
-            echo "- Verified commit: $GITHUB_SHA"
+            echo "- Verified commit: $VERIFIED_SHA"
             echo "- Staging deployment: triggered automatically"
             echo "- Production deployment: manual approval required"
           } >> "$GITHUB_STEP_SUMMARY"
