@@ -1,0 +1,108 @@
+name: Deploy to production
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: odysseus-deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy latest release to production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Resolve latest published release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName')"
+          if [[ ! "$tag" =~ ^release-[0-9]+$ ]]; then
+            echo "::error::No valid numbered release is available to deploy."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Production deployment requested"
+            echo "- Release: $tag"
+            echo "- Approval: required by the protected production environment"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Validate Cloudflare credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::The production environment secret $name is required."
+              exit 1
+            fi
+          done
+
+      - name: Check out the exact release source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Validate source and migrations
+        run: |
+          node --check src/index.js
+          node scripts/check-migrations.mjs
+          node --test
+
+      - name: Apply production D1 migrations
+        run: npx --yes wrangler@4.135.0 d1 migrations apply odysseus-prod --remote --env production
+
+      - name: Deploy selected release to production
+        id: deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4.135.0 deploy --env production 2>&1 | tee deploy.log
+          worker_url="$(grep -Eo 'https://[^[:space:]]+\.workers\.dev' deploy.log | tail -1 || true)"
+          if [[ -z "$worker_url" ]]; then
+            echo "::error::Wrangler did not report a workers.dev URL; cannot perform a reliable health check."
+            exit 1
+          fi
+          echo "worker_url=$worker_url" >> "$GITHUB_OUTPUT"
+
+      - name: Verify production health endpoint
+        shell: bash
+        env:
+          WORKER_URL: ${{ steps.deploy.outputs.worker_url }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..12}; do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 15 "$WORKER_URL/healthz" || true)"
+            if [[ "$status" == "200" ]]; then
+              {
+                echo "## Production deployment successful"
+                echo "- Release: ${{ steps.release.outputs.tag }}"
+                echo "- Worker: $WORKER_URL"
+                echo "- Health check: HTTP $status"
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Attempt $attempt: received HTTP ${status:-no response}; retrying..."
+            sleep 10
+          done
+          echo "::error::Production health check did not return HTTP 200 at $WORKER_URL/healthz"
+          exit 1
