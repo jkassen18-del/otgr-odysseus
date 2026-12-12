@@ -53,6 +53,6 @@ jobs:
             echo "## $title published"
             echo "- Tag: $tag"
             echo "- Verified commit: $VERIFIED_SHA"
-            echo "- Staging deployment: triggered automatically"
-            echo "- Production deployment: manual approval required"
+            echo "- Staging deployment: start manually with Deploy to staging"
+            echo "- Production deployment: start manually with Deploy to production; protected environment approval required"
           } >> "$GITHUB_STEP_SUMMARY"
