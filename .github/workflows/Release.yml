@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  workflow_run:
+    workflows: ["Build and Test"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: odysseus-release-main
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish numbered release
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the exact verified commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish next numbered release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+          latest="$(git tag -l 'release-*' | sed -nE 's/^release-([0-9]+)$/\1/p' | sort -n | tail -1)"
+          if [[ -z "$latest" ]]; then
+            next=1
+          else
+            next=$((latest + 1))
+          fi
+          tag="release-$next"
+          title="Release#$next"
+
+          gh release create "$tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$title" \
+            --generate-notes
+
+          {
+            echo "## $title published"
+            echo "- Tag: $tag"
+            echo "- Verified commit: $GITHUB_SHA"
+            echo "- Staging deployment: triggered automatically"
+            echo "- Production deployment: manual approval required"
+          } >> "$GITHUB_STEP_SUMMARY"
