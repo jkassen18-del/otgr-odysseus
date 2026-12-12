@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "odysseus-dev",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-12",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "odysseus-local",
+    "database_id": "00000000-0000-0000-0000-000000000000",
+    "migrations_dir": "migrations"
+  }],
+  "env": {
+    "staging": {
+      "name": "odysseus-staging",
+      "workers_dev": true,
+      "d1_databases": [{
+        "binding": "DB",
+        "database_name": "odysseus-staging",
+        "database_id": "bb5e66d9-77f6-4013-b351-9dc6bab0a2c6",
+        "migrations_dir": "migrations"
+      }]
+    },
+    "production": {
+      "name": "odysseus-prod",
+      "workers_dev": true,
+      "d1_databases": [{
+        "binding": "DB",
+        "database_name": "odysseus-prod",
+        "database_id": "aada5a0c-d3d4-4489-96b3-44432d8dbd69",
+        "migrations_dir": "migrations"
+      }]
+    }
+  }
+}

@@ -1,0 +1,37 @@
+name: Build and Test
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: odysseus-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate, test and audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Check JavaScript syntax
+        run: node --check src/index.js
+      - name: Run unit tests
+        run: node --test
+      - name: Validate SQL migration files
+        run: node scripts/check-migrations.mjs
+      - name: Check for accidentally committed credentials
+        run: |
+          ! grep -RInE '(-----BEGIN (RSA|OPENSSH|EC) PRIVATE KEY-----|[A-Za-z0-9_-]{40,}\\.[A-Za-z0-9_-]{40,}\\.[A-Za-z0-9_-]{40,})' --exclude-dir=.git --exclude='*.md' .

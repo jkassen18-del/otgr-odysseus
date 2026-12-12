@@ -1,0 +1,14 @@
+-- Replace every placeholder before execution. Never commit the completed file.
+-- Run once against the intended D1 environment after the first migration is applied.
+BEGIN TRANSACTION;
+
+INSERT INTO organizations (id, name, slug)
+VALUES ('<ORGANIZATION_UUID>', '<ORGANIZATION_NAME>', '<ORGANIZATION_SLUG>');
+
+INSERT INTO users (id, email, display_name)
+VALUES ('<USER_UUID>', '<ACCESS_EMAIL_ADDRESS>', '<DISPLAY_NAME>');
+
+INSERT INTO memberships (id, organization_id, user_id, role, status)
+VALUES ('<MEMBERSHIP_UUID>', '<ORGANIZATION_UUID>', '<USER_UUID>', 'owner', 'active');
+
+COMMIT;
