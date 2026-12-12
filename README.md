@@ -46,10 +46,11 @@ Local application requests require Cloudflare Access configuration and a seeded 
 
 ## Deployment
 
-- Pushes to main deploy to staging after CI.
-- Production is a manual workflow dispatch and should use a protected GitHub Environment.
-- D1 migrations are applied before each Worker deployment.
-- Staging and production use distinct D1 databases.
+- Pull requests run build and test checks; a successful post-merge validation creates a numbered release.
+- Staging and production deployments are manually dispatched and gated by their respective GitHub Environments.
+- Staging: https://staging-odysseus.offthegroundrunning.co.za
+- Production: https://odysseus.offthegroundrunning.co.za
+- D1 migrations run before deployment; each environment has a separate persistent database and no demo data is seeded.
 
 Read [Deployment](docs/deployment.md), [First Workspace Bootstrap](docs/first-workspace.md) and [Security Architecture](docs/security-architecture.md) before deploying.
 
