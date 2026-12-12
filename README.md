@@ -51,7 +51,7 @@ Local application requests require Cloudflare Access configuration and a seeded 
 - D1 migrations are applied before each Worker deployment.
 - Staging and production use distinct D1 databases.
 
-Read [Deployment](docs/deployment.md) and [Security Architecture](docs/security-architecture.md) before deploying.
+Read [Deployment](docs/deployment.md), [First Workspace Bootstrap](docs/first-workspace.md) and [Security Architecture](docs/security-architecture.md) before deploying.
 
 Required GitHub Actions secrets:
 
