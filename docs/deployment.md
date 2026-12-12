@@ -5,8 +5,10 @@ Odysseus runs as a Cloudflare Worker and stores tenant data in Cloudflare D1. St
 | Environment | Worker | D1 database | Deployment |
 |---|---|---|---|
 | Local | odysseus-dev | local D1 emulator | Local development |
-| Staging | odysseus-staging | odysseus-staging | Automatically after a push to main |
-| Production | odysseus-prod | odysseus-prod | Manual workflow dispatch with a protected environment |
+| Staging | odysseus-staging | odysseus-staging | `https://staging-odysseus.offthegroundrunning.co.za` |
+| Production | odysseus-prod | odysseus-prod | `https://odysseus.offthegroundrunning.co.za` |
+
+Both custom hostnames are configured as Cloudflare Worker custom domains in `wrangler.jsonc`. Each environment has its own Worker and D1 database.
 
 ## GitHub configuration
 
@@ -32,18 +34,20 @@ To bootstrap the first workspace, create an organization, user and owner members
 
 ## First deployment
 
-1. Add the GitHub secrets above.
-2. Configure the Access variables and Access application policies.
-3. Merge the foundation branch to main; CI runs and staging deploys automatically.
-4. Test the staging health endpoint and sign-in policy.
-5. Create the production environment in GitHub and require reviewers.
-6. Run Deploy Odysseus to Cloudflare with target production after staging validation.
+1. Add the GitHub secrets above to both GitHub Environments.
+2. Configure the Cloudflare Access application and Worker variables for each hostname.
+3. Merge changes to `main`. Pull requests run build and test checks; a successful post-merge validation creates the next numbered release.
+4. Start **Deploy to staging** manually from GitHub Actions. It selects the latest numbered release, pauses for the protected staging Environment review, then deploys after approval.
+5. Verify `https://staging-odysseus.offthegroundrunning.co.za` and complete the first-workspace bootstrap against the staging database.
+6. After staging validation, start **Deploy to production** manually. Review and approve the protected production Environment before it deploys the latest numbered release.
 
-Health endpoint: /healthz. It returns service status only.
+Health endpoint: `/healthz`. It returns service status only and is used by each deployment workflow to verify the actual custom hostname.
 
-## Custom domain
+## Data and first-time setup
 
-The first deployment targets the Cloudflare workers.dev hostname. Attach odysseus.offthegroundrunning.co.za as a custom domain only after the application hostname and Access policy are confirmed. DNS and custom-domain changes are intentionally separate from the initial code deployment.
+Each environment receives schema migrations before its Worker is deployed. Migrations create application tables; they do not insert demo records. Staging and production D1 databases are separate and persistent. Normal deployments never seed, truncate, copy, or replace workspace data. Create the initial organization, owner identity and membership using the controlled bootstrap procedure in [First Workspace Bootstrap](first-workspace.md). After that, create and manage real customers and tickets in the application.
+
+The custom domains are declared as Cloudflare Worker custom domains in `wrangler.jsonc`; Wrangler provisions or updates the associated Cloudflare DNS/custom-domain configuration during deployment. Ensure the zone `offthegroundrunning.co.za` is active in the configured Cloudflare account.
 
 ## Operational safeguards
 
