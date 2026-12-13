@@ -54,6 +54,7 @@ const APP_HTML = `<!doctype html>
     <a class="nav-link" href="#ticket-list" data-view-link="overview"><span class="nav-glyph">≡</span>Tickets<span class="nav-count" id="nav-total">—</span></a>
     <a class="nav-link" href="#customers" data-view-link="customers"><span class="nav-glyph">◎</span>Customers</a>
     <a class="nav-link" href="#reports" data-view-link="reports"><span class="nav-glyph">▥</span>Reports</a>
+    <a class="nav-link" href="#invitations" data-view-link="invitations"><span class="nav-glyph">✉</span>Invitations</a>
   </nav>
   <div class="sidebar-bottom"><strong>OFF THE GROUND RUNNING</strong>ODYSSEUS · SERVICE WORKSPACE</div>
 </aside>
@@ -71,6 +72,7 @@ const APP_HTML = `<!doctype html>
     <a class="nav-link" href="#ticket-list" data-view-link="overview"><span class="nav-glyph">≡</span>Tickets</a>
     <a class="nav-link" href="#customers" data-view-link="customers">Customers</a>
     <a class="nav-link" href="#reports" data-view-link="reports">Reports</a>
+    <a class="nav-link" href="#invitations" data-view-link="invitations">Invitations</a>
   </nav>
   <section class="content" id="view-overview">
     <div class="page-heading">
@@ -133,6 +135,21 @@ const APP_HTML = `<!doctype html>
       <section class="ticket-panel"><div class="ticket-toolbar"><strong>By priority</strong></div><table class="tickets"><thead><tr><th>Priority</th><th>Tickets</th></tr></thead><tbody id="report-priority"></tbody></table></section>
     </div>
     <p class="notice" id="reports-notice" role="status" aria-live="polite"></p>
+  </section>
+  <section class="content" id="view-invitations" hidden>
+    <div class="page-heading"><div><div class="eyebrow">Workspace administration</div><h1>Invitations</h1><p class="page-description">Invite people into this workspace and manage outstanding invitations.</p></div></div>
+    <form id="invitation-create-form" class="ticket-panel" style="padding:15px;margin-bottom:14px">
+      <div class="section-head"><h2>Invite a person</h2><span class="section-meta">Invitation expires after 7 days</span></div>
+      <div class="field"><label for="invite-email">Email address</label><input id="invite-email" type="email" maxlength="254" required autocomplete="email"></div>
+      <div class="field"><label for="invite-role">Workspace role</label><select id="invite-role"><option value="agent">Agent</option><option value="viewer">Viewer</option><option value="admin">Administrator</option></select></div>
+      <p class="form-error" id="invite-error" role="alert"></p>
+      <div class="actions"><button class="button button-primary" type="submit">Send invitation</button></div>
+    </form>
+    <section class="ticket-panel">
+      <div class="ticket-toolbar"><strong>Workspace invitations</strong><button class="button" id="invitations-refresh" type="button">Refresh</button></div>
+      <div class="table-scroll"><table class="tickets"><thead><tr><th>Email</th><th>Role</th><th>Created</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody id="invitation-rows"><tr><td colspan="6" class="empty">Loading invitations…</td></tr></tbody></table></div>
+    </section>
+    <p class="notice" id="invitations-notice" role="status" aria-live="polite"></p>
   </section>
 </main>
 </div>
@@ -208,7 +225,9 @@ el("form").addEventListener("submit",async event=>{event.preventDefault();const 
 async function loadCustomers(){const body=el("customers");body.replaceChildren();try{const result=await api("/api/v1/customers");window.customerRows=result.data;renderCustomers()}catch(error){el("customers-notice").textContent=error.message}}
 function renderCustomers(){const body=el("customers");body.replaceChildren();const q=el("customer-search").value.trim().toLowerCase();const rows=(window.customerRows||[]).filter(c=>(c.name+" "+(c.email||"")+" "+(c.external_reference||"")).toLowerCase().includes(q));if(!rows.length){const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=4;cell.className="empty";cell.textContent=q?"No matching customers.":"No customers yet. Add a customer to link them to tickets.";row.append(cell);body.append(row);return}for(const customer of rows){const row=document.createElement("tr");for(const value of [customer.name,customer.email||"—",customer.external_reference||"—",String(customer.ticket_count)]){const cell=document.createElement("td");cell.textContent=value;row.append(cell)}body.append(row)}}
 async function loadReports(){el("reports-notice").textContent="";try{const result=await api("/api/v1/reports/summary");const d=result.data;el("report-total").textContent=d.total;el("report-open").textContent=d.open;el("report-resolved").textContent=d.resolved;el("report-urgent").textContent=d.urgent;for(const [target,rows,key] of [["report-status",d.by_status,"status"],["report-priority",d.by_priority,"priority"]]){const body=el(target);body.replaceChildren();for(const item of rows){const row=document.createElement("tr");const label=document.createElement("td");label.textContent=item[key].replaceAll("_"," ");const count=document.createElement("td");count.textContent=item.count;row.append(label,count);body.append(row)}}}catch(error){el("reports-notice").textContent=error.message}}
-function showView(view){const selected=["customers","reports"].includes(view)?view:"overview";for(const name of ["overview","customers","reports"])el("view-"+name).hidden=name!==selected;document.querySelectorAll("[data-view-link]").forEach(link=>{const active=link.dataset.viewLink===selected;link.classList.toggle("active",active);if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current")});el("global-search").hidden=selected!=="overview";el("create").hidden=selected!=="overview";const label=selected==="overview"?"Overview":selected[0].toUpperCase()+selected.slice(1);document.querySelector(".crumb strong").textContent=label;if(selected==="customers")loadCustomers();if(selected==="reports")loadReports()}
+async function loadInvitations(){const body=el("invitation-rows");body.replaceChildren();el("invitations-notice").textContent="";try{const result=await api("/api/v1/auth/invitations",{method:"GET"});window.invitationRows=result.data||[];renderInvitations()}catch(error){el("invitations-notice").textContent=error.message;const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=6;cell.className="empty";cell.textContent=error.message;row.append(cell);body.append(row)}}
+function renderInvitations(){const body=el("invitation-rows");body.replaceChildren();const rows=window.invitationRows||[];if(!rows.length){const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=6;cell.className="empty";cell.textContent="No invitations have been sent.";row.append(cell);body.append(row);return}for(const invitation of rows){const row=document.createElement("tr");for(const value of [invitation.email,invitation.role,formatDate(invitation.created_at),formatDate(invitation.expires_at)]){const cell=document.createElement("td");cell.textContent=value;row.append(cell)}const status=document.createElement("td");const expired=Date.parse(invitation.expires_at)<=Date.now();status.textContent=invitation.accepted_at?"Accepted":invitation.revoked_at?"Revoked":expired?"Expired":"Pending";row.append(status);const action=document.createElement("td");if(!invitation.accepted_at&&!invitation.revoked_at&&!expired){const button=document.createElement("button");button.type="button";button.className="button button-quiet";button.textContent="Revoke";button.addEventListener("click",async()=>{button.disabled=true;try{await api("/api/v1/auth/invitations/revoke",{method:"POST",body:JSON.stringify({invitation_id:invitation.id})});await loadInvitations()}catch(error){el("invitations-notice").textContent=error.message;button.disabled=false}});action.append(button)}row.append(action);body.append(row)}}
+function showView(view){const selected=["customers","reports","invitations"].includes(view)?view:"overview";for(const name of ["overview","customers","reports","invitations"])el("view-"+name).hidden=name!==selected;document.querySelectorAll("[data-view-link]").forEach(link=>{const active=link.dataset.viewLink===selected;link.classList.toggle("active",active);if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current")});el("global-search").hidden=selected!=="overview";el("create").hidden=selected!=="overview";const label=selected==="overview"?"Overview":selected[0].toUpperCase()+selected.slice(1);document.querySelector(".crumb strong").textContent=label;if(selected==="customers")loadCustomers();if(selected==="reports")loadReports();if(selected==="invitations")loadInvitations()}
 window.addEventListener("hashchange",()=>showView(location.hash.slice(1)==="ticket-list"?"overview":location.hash.slice(1)));
 document.querySelectorAll("[data-view-link]").forEach(link=>link.addEventListener("click",()=>showView(link.dataset.viewLink)));
 el("customer-toggle").addEventListener("click",()=>{el("customer-form").hidden=!el("customer-form").hidden;if(!el("customer-form").hidden)el("customer-name").focus()});
@@ -216,6 +235,9 @@ el("customer-cancel").addEventListener("click",()=>{el("customer-form").reset();
 el("customer-search").addEventListener("input",renderCustomers);
 el("customer-form").addEventListener("submit",async event=>{event.preventDefault();const button=el("customer-form").querySelector('button[type="submit"]');button.disabled=true;el("customer-error").textContent="";try{await api("/api/v1/customers",{method:"POST",body:JSON.stringify({name:el("customer-name").value,email:el("customer-email").value,external_reference:el("customer-reference").value})});el("customer-form").reset();el("customer-form").hidden=true;await loadCustomers();el("customers-notice").textContent="Customer created."}catch(error){el("customer-error").textContent=error.message}finally{button.disabled=false}});
 el("reports-refresh").addEventListener("click",loadReports);
+el("invitations-refresh").addEventListener("click",loadInvitations);
+el("invitation-create-form").addEventListener("submit",async event=>{event.preventDefault();const button=el("invitation-create-form").querySelector('button[type="submit"]');button.disabled=true;el("invite-error").textContent="";try{await api("/api/v1/auth/invitations",{method:"POST",body:JSON.stringify({email:el("invite-email").value,role:el("invite-role").value})});el("invitation-create-form").reset();el("invitations-notice").textContent="Invitation sent.";await loadInvitations()}catch(error){el("invite-error").textContent=error.message}finally{button.disabled=false}});
+
 showView(location.hash.slice(1));load();
 </script>
 </body>
