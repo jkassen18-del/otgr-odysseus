@@ -185,7 +185,7 @@ export function validateTicketPayload(value) {
 
 export function isSameOrigin(request) {
   const origin = request.headers.get("Origin");
-  return !origin || origin === new URL(request.url).origin;
+  return origin === new URL(request.url).origin;
 }
 
 function json(data, status = 200) {
