@@ -89,7 +89,7 @@ test("session resolution returns null when no session cookie exists", async () =
 });
 
 test("unauthenticated browser visits receive the sign-in and registration interface", async () => {
-  const response = await worker.fetch(new Request(origin + "/"), {});
+  const response = await worker.fetch(new Request(origin + "/"), { DB: mockDb() });
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type"), /text\/html/);
   assert.match(await response.text(), /Create your workspace/);
