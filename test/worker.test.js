@@ -34,8 +34,12 @@ test("health endpoint is public and reveals only service status", async () => {
   assert.equal(response.headers.get("x-frame-options"), "DENY");
 });
 
-test("application routes fail closed without an Access assertion", async () => {
-  const response = await worker.fetch(new Request("https://odysseus.example/"), {});
+test("unauthenticated users receive sign-in while protected APIs fail closed", async () => {
+  const page = await worker.fetch(new Request("https://odysseus.example/"), {});
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Welcome back/);
+
+  const response = await worker.fetch(new Request("https://odysseus.example/api/v1/tickets"), {});
   assert.equal(response.status, 401);
 });
 

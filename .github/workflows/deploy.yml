@@ -1,0 +1,145 @@
+name: Deploy Odysseus
+
+run-name: Deploy ${{ inputs.environment }} — ${{ inputs.comment }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Select the target environment
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      comment:
+        description: Deployment reason or change summary
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: odysseus-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    name: Resolve release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - name: Resolve latest published release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOYMENT_COMMENT: ${{ inputs.comment }}
+        run: |
+          set -euo pipefail
+          tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.tag_name')"
+          if [[ -z "$tag" ]]; then
+            echo "No published release is available to deploy." >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Deployment request"
+            echo
+            echo "- **Environment:** ${{ inputs.environment }}"
+            echo "- **Release awaiting approval:** $tag"
+            echo "- **Requested by:** $GITHUB_ACTOR"
+            echo
+            echo "### Deployment comment"
+            printf '%s\n' "$DEPLOYMENT_COMMENT"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      deployments: write
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ inputs.environment == 'production' && 'https://odysseus.offthegroundrunning.co.za' || 'https://staging-odysseus.offthegroundrunning.co.za' }}
+    env:
+      TARGET_ENVIRONMENT: ${{ inputs.environment }}
+      DEPLOYMENT_COMMENT: ${{ inputs.comment }}
+      RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check out approved release
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+
+      - name: Record release commit
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Resolve environment target
+        id: target
+        run: |
+          set -euo pipefail
+          case "$TARGET_ENVIRONMENT" in
+            staging)
+              echo "database=odysseus-staging" >> "$GITHUB_OUTPUT"
+              echo "url=https://staging-odysseus.offthegroundrunning.co.za" >> "$GITHUB_OUTPUT"
+              ;;
+            production)
+              echo "database=odysseus-prod" >> "$GITHUB_OUTPUT"
+              echo "url=https://odysseus.offthegroundrunning.co.za" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "Unsupported deployment environment." >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Apply backwards-compatible D1 migrations
+        env:
+          DATABASE_NAME: ${{ steps.target.outputs.database }}
+        run: npx --yes wrangler@4.135.0 d1 migrations apply "$DATABASE_NAME" --remote --env "$TARGET_ENVIRONMENT"
+
+      - name: Deploy Worker
+        run: npx --yes wrangler@4.135.0 deploy --env "$TARGET_ENVIRONMENT"
+
+      - name: Verify deployed health endpoint
+        env:
+          DEPLOY_URL: ${{ steps.target.outputs.url }}
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --silent \
+            --retry 10 --retry-all-errors --retry-delay 5 \
+            "$DEPLOY_URL/healthz"
+
+      - name: Publish deployment summary
+        env:
+          DEPLOY_URL: ${{ steps.target.outputs.url }}
+          RELEASE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          {
+            echo "## Odysseus deployment successful"
+            echo
+            echo "- **Environment:** $TARGET_ENVIRONMENT"
+            echo "- **Release:** $RELEASE_TAG"
+            echo "- **Commit:** $RELEASE_SHA"
+            echo "- **URL:** $DEPLOY_URL"
+            echo "- **Requested by:** $GITHUB_ACTOR"
+            echo
+            echo "### Deployment comment"
+            printf '%s\n' "$DEPLOYMENT_COMMENT"
+          } >> "$GITHUB_STEP_SUMMARY"
