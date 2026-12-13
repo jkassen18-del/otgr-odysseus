@@ -457,8 +457,8 @@ async function api(request, env, member) {
       "t.assigned_to, t.created_by, t.created_at, t.updated_at, c.name AS customer_name, " +
       "assignee.display_name AS assignee_name, creator.display_name AS creator_name " +
       "FROM tickets t LEFT JOIN customers c ON c.id = t.customer_id AND c.organization_id = t.organization_id " +
-      "LEFT JOIN users assignee ON assignee.id = t.assigned_to " +
-      "LEFT JOIN users creator ON creator.id = t.created_by " +
+      "LEFT JOIN users assignee ON assignee.id = t.assigned_to AND EXISTS (SELECT 1 FROM memberships am WHERE am.user_id = assignee.id AND am.organization_id = t.organization_id) " +
+      "LEFT JOIN users creator ON creator.id = t.created_by AND EXISTS (SELECT 1 FROM memberships cm WHERE cm.user_id = creator.id AND cm.organization_id = t.organization_id) " +
       "WHERE t.id = ? AND t.organization_id = ? LIMIT 1"
     ).bind(ticketId, member.organization_id).first();
     if (!ticket) return problem(404, "Ticket not found", "This ticket does not exist in the active workspace.");
@@ -471,6 +471,7 @@ async function api(request, env, member) {
       env.DB.prepare(
         "SELECT c.id, c.body, c.is_internal, c.created_at, u.display_name AS author_name " +
         "FROM ticket_comments c JOIN users u ON u.id = c.author_user_id " +
+        "JOIN memberships author_membership ON author_membership.user_id = u.id AND author_membership.organization_id = c.organization_id " +
         "WHERE c.ticket_id = ? AND c.organization_id = ? AND (? = 1 OR c.is_internal = 0) " +
         "ORDER BY c.created_at ASC LIMIT 200"
       ).bind(ticketId, member.organization_id, canSeeInternal).all()
@@ -565,6 +566,8 @@ async function api(request, env, member) {
     const eventId = crypto.randomUUID();
     const now = new Date().toISOString();
     await env.DB.batch([
+      env.DB.prepare("UPDATE tickets SET updated_at = ? WHERE id = ? AND organization_id = ?")
+        .bind(now, ticketId, member.organization_id),
       env.DB.prepare("INSERT INTO ticket_comments (id, organization_id, ticket_id, author_user_id, body, is_internal, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
         .bind(commentId, member.organization_id, ticketId, member.user_id, body, isInternal ? 1 : 0, now),
       env.DB.prepare("INSERT INTO ticket_events (id, organization_id, ticket_id, actor_user_id, event_type, event_data, created_at) VALUES (?, ?, ?, ?, 'ticket.comment_added', ?, ?)")
