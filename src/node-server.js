@@ -1,9 +1,18 @@
 import { createServer } from "node:http";
 import worker from "./index.js";
-import { createD1CompatibleDatabase } from "./adapters/libsql-d1.js";
+import { createDatabaseProvider } from "./adapters/database-provider.js";
 
 const port = Number(process.env.PORT || 3000);
 const appBaseUrl = new URL(process.env.APP_BASE_URL || "http://localhost:3000");
+const databaseProvider = process.env.DATABASE_PROVIDER || "libsql";
+
+if (databaseProvider !== "libsql") {
+  throw new Error(
+    "The Node.js runtime currently supports DATABASE_PROVIDER=libsql. " +
+    "D1 is supplied by the Cloudflare Worker runtime; PostgreSQL is not implemented yet."
+  );
+}
+
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required when running Odysseus on Node.js.");
 
 const { createClient } = await import("@libsql/client");
@@ -12,7 +21,8 @@ const client = createClient({
   authToken: process.env.DATABASE_AUTH_TOKEN || undefined
 });
 const env = {
-  DB: createD1CompatibleDatabase(client),
+  DATABASE_PROVIDER: databaseProvider,
+  DB: createDatabaseProvider({ provider: databaseProvider, client }),
   APP_BASE_URL: appBaseUrl.origin,
   RESEND_API_KEY: process.env.RESEND_API_KEY,
   AUTH_EMAIL_FROM: process.env.AUTH_EMAIL_FROM,

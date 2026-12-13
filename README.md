@@ -1,76 +1,108 @@
 # Odysseus
 
-**Odysseus** is the ticketing and service-management product from **Off the Ground Running (OTGR)**. It is being built as a secure, multi-tenant workspace for teams to manage customer requests and service operations.
+**Odysseus** is a multi-tenant service-management platform from **Off the Ground Running (OTGR)**. It provides organisations with a workspace for customer requests, ticket operations and service workflows.
 
-Odysseus is designed as a customer-operated, multi-tenant service-management product. Cloudflare Workers + D1 remain the OTGR development path, while a Node.js container runtime is being added for deployment on customer-selected infrastructure. The interface combines Linear's operational density with Vercel's precise, high-contrast developer aesthetic. The adopted tokens, component rules and implementation constraints are documented in [Odysseus Interface System](docs/design-system.md).
+Odysseus is being developed as a customer-operated product. Customers must own and configure their hosting, database, identity, email, storage, domain and secrets. OTGR's Cloudflare account and Resend credentials are not customer prerequisites.
 
-## Current foundation
+The interface combines Linear's operational density with Vercel's precise, high-contrast developer aesthetic. The adopted tokens, component rules and implementation constraints are documented in [Odysseus Interface System](docs/design-system.md).
 
-- Cloudflare Worker runtime for OTGR development and a portable Node.js container runtime for customer-managed hosting.
-- Existing Cloudflare Access JWT verification and membership-based sign-in (temporary compatibility path).
-- Tenant-scoped ticket reads, updates, assignments, comments and internal-note visibility.
-- D1 schema for organizations, users, memberships, customers, tickets, events and comments.
-- Email-verified organization registration, password sign-in, hashed server-side sessions and workspace switching, with Cloudflare Access retained as a compatibility path.
-- Additive identity schema for invitations, passwordless sign-in, password reset, custom roles and rate-limit state; those flows remain staged for subsequent implementation.
-- Ticket creation with validation, role checks and an audit event.
-- Separate OTGR staging and production Workers and D1 databases; customer installations own their runtime, database, domain and secrets.
-- Email-verified organization registration, password and passwordless sign-in, password recovery, secure sessions, workspace switching and organization invitations with revocation, with Cloudflare Access retained as a compatibility path.
-- Additive identity schema for invitations and custom roles; invitation lifecycle and custom permission enforcement remain staged for subsequent implementation.
-- Ticket creation and tenant-scoped detail views, status/priority changes, assignment, comments and internal notes, with audit events.
-- Separate staging and production Workers and D1 databases.
-- Pull-request build and test gates, post-merge build and test, automatic versioned GitHub releases, and manually reviewed environment deployments.
+## Current product foundation
+
+- Multi-tenant organisations, users and memberships.
+- Email/password and passwordless authentication, password recovery and secure server-side sessions.
+- Workspace switching and organisation invitations, including invitation revocation and acceptance.
+- Tenant-scoped ticket creation, detail views, status and priority changes, assignment, comments and internal notes.
+- Ticket activity events and role-aware access checks.
+- Cloudflare Access retained only as an OTGR compatibility path.
+- Cloudflare Worker runtime with D1 for OTGR development and deployment.
+- Node.js 22 container runtime with libSQL for customer-managed hosting.
+- Explicit database-provider registry for the currently implemented D1 and libSQL adapters.
+- Pull-request build and test gates, post-merge validation, versioned releases and manually approved environment deployments.
 - Security headers, prepared SQL statements, bounded request payloads and same-origin checks.
+
+The platform architecture document tracks what is implemented and what remains planned. Do not treat a documented extension point as an available provider.
+
+## Current provider support
+
+| Capability | Implemented | Notes |
+|---|---|---|
+| Runtime | Cloudflare Workers, Node.js 22 | Fetch-standard application handler |
+| Database | Cloudflare D1, libSQL | Both use the current D1-compatible query contract |
+| PostgreSQL | No | Requires a real adapter and PostgreSQL-specific migrations |
+| Identity | Native Odysseus accounts | Cloudflare Access is legacy OTGR compatibility |
+| OIDC / Entra ID / Cognito | No | Planned provider integrations |
+| Email | Resend | SMTP and other providers are planned |
+| Object storage | No provider adapter yet | R2, S3-compatible and Azure Blob planned |
+| Background jobs | No provider abstraction yet | Provider-independent scheduling and retries planned |
+
+**Important:** The existing D1-compatible database contract does not make SQLite migrations portable to PostgreSQL. PostgreSQL support requires dialect-aware migrations and runtime integration tests. Azure SQL Database is a separate SQL dialect and is not covered by PostgreSQL support.
 
 ## Stack
 
 - Standard Fetch API application core
-- Cloudflare Workers + D1 runtime (OTGR development)
-- Node.js 22 container runtime + libSQL adapter (portable hosting)
+- Cloudflare Workers + D1 runtime
+- Node.js 22 container runtime + libSQL adapter
 - JavaScript ES modules
-- Node.js 22 for local checks
-- Wrangler 4.135.0 for local development and deployment
-
-The runtime application has no third-party JavaScript dependencies at this stage.
+- Wrangler 4.135.0 for Cloudflare development and deployment
+- Node.js built-in test runner
 
 ## Local development
 
 Prerequisite: Node.js 22.
 
-Install the dependencies with `npm install`.
+Install dependencies:
 
-1. Start the local Worker and D1 emulator:
+```sh
+npm install
+```
 
-   `npx wrangler@4.135.0 dev`
+Run the Cloudflare Worker and local D1 emulator:
 
-2. Apply all pending migrations to the local database:
+```sh
+npx wrangler@4.135.0 dev
+```
 
-   `npx wrangler@4.135.0 d1 migrations apply odysseus-local --local`
+Apply local D1 migrations:
 
-3. Run the checks:
+```sh
+npx wrangler@4.135.0 d1 migrations apply odysseus-local --local
+```
 
-   `npm run check`
-   `npm test`
-   `npm run build`
+Run checks:
 
-For a Node.js container, set `DATABASE_URL` and run `npm run migrate:libsql` before `npm start`. Use a persistent database volume or a remote libSQL database. See [Platform Architecture](docs/platform-architecture.md) for the current runtime and provider boundaries.
+```sh
+npm run check
+npm test
+npm run build
+```
 
-Standalone registration and password sign-in are available when Resend is configured. Existing Cloudflare Access authentication remains as a compatibility fallback. Apply migrations locally before testing; public email flows require `RESEND_API_KEY`, `AUTH_EMAIL_FROM` and `APP_BASE_URL`. See the deployment, security and identity documents before configuring identity.
+### Node.js container runtime
+
+Set `DATABASE_PROVIDER=libsql` and configure `DATABASE_URL`. For a local file database, use a persistent mounted volume, for example `file:/var/lib/odysseus/odysseus.db`. Then apply migrations and start the server:
+
+```sh
+npm run migrate:libsql
+npm start
+```
+
+Optional settings include `DATABASE_AUTH_TOKEN`, `APP_BASE_URL` and `PORT`. The Node runtime currently supports libSQL only. Do not configure PostgreSQL until its adapter and migration support are implemented.
+
+See [Platform Architecture](docs/platform-architecture.md) for runtime boundaries, provider status and deployment requirements.
 
 ## Release and deployment
 
-1. Open a pull request targeting `main`. The **Build** and **Test** checks must both pass before merge.
-2. Configure `main` branch protection to require both checks and disallow direct pushes.
-3. After merge, GitHub runs Build and Test again. If both pass, the workflow creates the next patch-versioned GitHub release and attaches a source archive.
-4. Open **Actions → Deploy Odysseus → Run workflow**. Select `staging` or `production`, add a deployment comment and start the run.
-5. GitHub pauses at the selected Environment's protection rules. Use **Review deployments** to approve or reject the deployment. Production must have required reviewers configured.
-6. After approval, the workflow checks out the latest published release, applies that environment's D1 migrations, deploys the Worker, checks `/healthz`, and publishes the environment URL in the workflow run summary.
+1. Open a pull request targeting `main`. The **Build** and **Test** checks must pass before merge.
+2. After merge, GitHub runs Build and Test again. If both pass, the workflow creates the next patch-versioned GitHub release and attaches a source archive.
+3. Open **Actions → Deploy Odysseus → Run workflow**. Select `staging` or `production`, add a deployment comment and start the run.
+4. GitHub pauses at the selected Environment's protection rules. Approve or reject the deployment.
+5. After approval, the workflow checks out the published release, applies that environment's D1 migrations, deploys the Worker, checks `/healthz` and publishes the environment URL in the workflow summary.
 
 - Staging: https://staging-odysseus.offthegroundrunning.co.za
 - Production: https://odysseus.offthegroundrunning.co.za
 
-See [Deployment](docs/deployment.md) for the required GitHub Environment configuration and operational safeguards.
+See [Deployment](docs/deployment.md) for required GitHub Environment configuration and safeguards.
 
-Required GitHub Actions secrets, configured separately in both the `staging` and `production` Environments:
+Cloudflare deployment secrets are configured separately in the `staging` and `production` GitHub Environments:
 
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
@@ -78,16 +110,18 @@ Required GitHub Actions secrets, configured separately in both the `staging` and
 Worker configuration:
 
 - `APP_BASE_URL` is declared per environment in `wrangler.jsonc`.
-- `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are required only for the Cloudflare Access compatibility path.
-- `RESEND_API_KEY` must be configured as a Worker secret before public registration can send email.
-- `AUTH_EMAIL_FROM` must be configured as a verified sender identity.
+- `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are only for the Cloudflare Access compatibility path.
+- `RESEND_API_KEY` must be configured as a Worker secret before public authentication emails can be sent.
+- `AUTH_EMAIL_FROM` must be a verified sender identity.
 
 Never commit credentials or real customer data.
 
-## Product direction
+## Product roadmap
 
-The first milestone is a secure application foundation and ticket lifecycle. Subsequent work can add customer records, queues, assignment, SLA policies, automation, reporting, notifications, approvals and deeper integrations without compromising tenant boundaries.
+The next platform milestone is provider independence: PostgreSQL and dialect-aware migrations, customer-configurable OIDC, selectable email providers, object storage adapters and background-job infrastructure.
+
+Subsequent product milestones include workspace administration (departments, teams, queues and granular permissions), configurable ticket forms and workflows, SLA management, approvals, customer portal, knowledge base, reporting and integrations.
 
 ## Engineering standards
 
-This repository retains the OTGR engineering guide, specialist skills, agent instructions, issue/PR templates, Dependabot and security policy. Follow [AGENTS.md](AGENTS.md) and the existing skills catalogue for implementation and review.
+Follow [AGENTS.md](AGENTS.md), [.github/copilot-instructions.md](.github/copilot-instructions.md), scoped repository instructions and the relevant skills before making changes. Preserve tenant boundaries in backend authorization and migrations. Never deploy, publish or change production data without explicit authorisation.

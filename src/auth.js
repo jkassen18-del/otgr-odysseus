@@ -614,7 +614,6 @@ export async function handleAuthRequest(request, env) {
     const needsCredential = !existingCredential;
     if (needsCredential && (typeof body.password !== "string" || body.password.length < 12 || body.password.length > 256 ||
         (!existingUser && !validString(body.display_name, 1, 160)))) {
-        !validString(body.display_name, 1, 160) && !existingUser)) {
       return problem(400, "Account details required", "For a new account, provide your name and a password between 12 and 256 characters.");
     }
     const alreadyMember = existingUser ? await env.DB.prepare(
@@ -626,9 +625,7 @@ export async function handleAuthRequest(request, env) {
     const displayName = existingUser?.display_name || body.display_name.trim();
     const verifier = needsCredential ? await createPasswordVerifier(body.password) : null;
     const now = new Date().toISOString();
-    const marker = now;
-    const marker = new Date().toISOString() + ":" + crypto.randomUUID();
-    const now = new Date().toISOString();
+    const marker = now + ":" + crypto.randomUUID();
     const sessionId = crypto.randomUUID();
     const sessionToken = createOpaqueToken();
     const sessionHash = await hashOpaqueToken(sessionToken);
