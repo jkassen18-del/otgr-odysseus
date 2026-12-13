@@ -36,7 +36,7 @@ const APP_HTML = `<!doctype html>
 @media(max-width:700px){.grid{grid-template-columns:1fr!important}.app{display:block}.sidebar{display:none}.topbar{height:50px;padding:0 15px}.top-actions{gap:7px}.signout{padding:0 5px;font-size:9px}.search-global{width:min(43vw,220px)}.content{padding:25px 15px 40px}.mobile-nav{display:flex;align-items:center;gap:5px;padding:8px 14px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--sidebar)}.mobile-nav .nav-link{width:auto;white-space:nowrap}.mobile-workspace{display:block;min-height:30px;max-width:130px;padding:4px 7px;border:1px solid var(--line-strong);border-radius:5px;background:#151518;color:#d5d5dc;font-size:10px}.page-heading{align-items:flex-start}.page-heading h1{font-size:22px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric:nth-child(3){border-left:0;border-top:1px solid var(--line)}.metric:nth-child(4){border-top:1px solid var(--line)}.ticket-toolbar{align-items:flex-start;flex-direction:column}.list-search{width:100%}.tickets th:nth-child(4),.tickets td:nth-child(4){display:none}}
 @media(max-width:420px){.topbar{gap:8px}.crumb{font-size:10px}.search-global{width:42vw}.page-heading{gap:10px}.page-heading .button{padding:0 9px}.metrics{margin-bottom:22px}.metric{padding:12px}.metric-value{font-size:20px}.tickets th,.tickets td{padding-left:9px;padding-right:9px}.tickets th:nth-child(3),.tickets td:nth-child(3){display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-</style>
+.ticket-detail-modal{width:min(760px,100%);max-height:90vh;overflow:auto}.ticket-detail-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.ticket-detail-heading h2{margin:3px 0 0}.ticket-detail-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.ticket-detail-actions{display:flex;align-items:center;gap:12px;margin:12px 0 20px}.ticket-conversation,.ticket-activity{border-top:1px solid var(--border,#252529);padding-top:14px;margin-top:16px}.ticket-comment{padding:12px 0;border-bottom:1px solid var(--border,#252529);white-space:pre-wrap;overflow-wrap:anywhere}.ticket-comment-meta{display:flex;gap:10px;align-items:center;color:var(--muted,#a1a1aa);font-size:12px;margin-bottom:6px}.ticket-event{padding:8px 0;color:var(--muted,#a1a1aa);font-size:12px}.internal-comment{display:flex;align-items:center;gap:8px;color:var(--muted,#a1a1aa);font-size:12px}.tickets tbody tr{cursor:pointer}.tickets tbody tr:focus-visible{outline:2px solid var(--accent,#7779df);outline-offset:-2px}@media(max-width:640px){.ticket-detail-fields{grid-template-columns:1fr}.ticket-detail-actions{align-items:flex-start;flex-direction:column}}</style>
 </head>
 <body>
 <div class="app">
@@ -54,6 +54,7 @@ const APP_HTML = `<!doctype html>
     <a class="nav-link" href="#ticket-list" data-view-link="overview"><span class="nav-glyph">≡</span>Tickets<span class="nav-count" id="nav-total">—</span></a>
     <a class="nav-link" href="#customers" data-view-link="customers"><span class="nav-glyph">◎</span>Customers</a>
     <a class="nav-link" href="#reports" data-view-link="reports"><span class="nav-glyph">▥</span>Reports</a>
+    <a class="nav-link" id="invitations-nav" href="#invitations" data-view-link="invitations"><span class="nav-glyph">✉</span>Invitations</a>
   </nav>
   <div class="sidebar-bottom"><strong>OFF THE GROUND RUNNING</strong>ODYSSEUS · SERVICE WORKSPACE</div>
 </aside>
@@ -71,6 +72,7 @@ const APP_HTML = `<!doctype html>
     <a class="nav-link" href="#ticket-list" data-view-link="overview"><span class="nav-glyph">≡</span>Tickets</a>
     <a class="nav-link" href="#customers" data-view-link="customers">Customers</a>
     <a class="nav-link" href="#reports" data-view-link="reports">Reports</a>
+    <a class="nav-link" id="invitations-nav-mobile" href="#invitations" data-view-link="invitations">Invitations</a>
   </nav>
   <section class="content" id="view-overview">
     <div class="page-heading">
@@ -134,6 +136,21 @@ const APP_HTML = `<!doctype html>
     </div>
     <p class="notice" id="reports-notice" role="status" aria-live="polite"></p>
   </section>
+  <section class="content" id="view-invitations" hidden>
+    <div class="page-heading"><div><div class="eyebrow">Workspace administration</div><h1>Invitations</h1><p class="page-description">Invite people into this workspace and manage outstanding invitations.</p></div></div>
+    <form id="invitation-create-form" class="ticket-panel" style="padding:15px;margin-bottom:14px">
+      <div class="section-head"><h2>Invite a person</h2><span class="section-meta">Invitation expires after 7 days</span></div>
+      <div class="field"><label for="invite-email">Email address</label><input id="invite-email" type="email" maxlength="254" required autocomplete="email"></div>
+      <div class="field"><label for="invite-role">Workspace role</label><select id="invite-role"><option value="agent">Agent</option><option value="viewer">Viewer</option><option value="admin">Administrator</option></select></div>
+      <p class="form-error" id="invite-error" role="alert"></p>
+      <div class="actions"><button class="button button-primary" type="submit">Send invitation</button></div>
+    </form>
+    <section class="ticket-panel">
+      <div class="ticket-toolbar"><strong>Workspace invitations</strong><button class="button" id="invitations-refresh" type="button">Refresh</button></div>
+      <div class="table-scroll"><table class="tickets"><thead><tr><th>Email</th><th>Role</th><th>Created</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody id="invitation-rows"><tr><td colspan="6" class="empty">Loading invitations…</td></tr></tbody></table></div>
+    </section>
+    <p class="notice" id="invitations-notice" role="status" aria-live="polite"></p>
+  </section>
 </main>
 </div>
 <div class="backdrop" id="backdrop">
@@ -148,6 +165,25 @@ const APP_HTML = `<!doctype html>
     </form>
   </section>
 </div>
+<div class="backdrop" id="ticket-backdrop">
+  <section class="modal ticket-detail-modal" role="dialog" aria-modal="true" aria-labelledby="ticket-detail-heading">
+    <div class="ticket-detail-heading"><div><div class="eyebrow" id="ticket-detail-number">Ticket</div><h2 id="ticket-detail-heading">Ticket details</h2></div><button class="button button-quiet" id="ticket-detail-close" type="button">Close</button></div>
+    <p class="modal-intro" id="ticket-detail-description"></p>
+    <p class="notice" id="ticket-detail-loading" role="status">Loading ticket…</p>
+    <div id="ticket-detail-content" hidden>
+      <div class="ticket-detail-fields">
+        <div class="field"><label for="ticket-detail-status">Status</label><select id="ticket-detail-status"><option value="open">Open</option><option value="in_progress">In progress</option><option value="waiting">Waiting</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></div>
+        <div class="field"><label for="ticket-detail-priority">Priority</label><select id="ticket-detail-priority"><option value="low">Low</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></div>
+        <div class="field"><label for="ticket-detail-assignee">Assignee</label><select id="ticket-detail-assignee"><option value="">Unassigned</option></select></div>
+      </div>
+      <div class="ticket-detail-actions"><button class="button button-primary" id="ticket-detail-save" type="button">Save changes</button><span class="notice" id="ticket-detail-notice" role="status"></span></div>
+      <section class="ticket-conversation"><div class="section-head"><h3>Conversation</h3><span class="section-meta" id="ticket-comment-count"></span></div><div id="ticket-comments"></div>
+        <form id="ticket-comment-form"><div class="field"><label for="ticket-comment-body">Add a comment</label><textarea id="ticket-comment-body" maxlength="10000" required placeholder="Write an update…"></textarea></div><label class="internal-comment"><input id="ticket-comment-internal" type="checkbox"> Internal note (visible to workspace agents only)</label><p class="form-error" id="ticket-comment-error" role="alert"></p><div class="actions"><button class="button button-primary" type="submit">Add comment</button></div></form>
+      </section>
+      <section class="ticket-activity"><div class="section-head"><h3>Activity</h3></div><div id="ticket-events"></div></section>
+    </div>
+  </section>
+</div>
 <script>
 const el=(id)=>document.getElementById(id);
 const backdrop=el("backdrop");
@@ -157,6 +193,14 @@ let currentQuery="";
 let opener=null;
 function message(value){el("notice").textContent=value}
 async function api(path,options={}){const response=await fetch(path,{...options,headers:{"content-type":"application/json",...(options.headers||{})},credentials:"same-origin"});const data=await response.json().catch(()=>({detail:"Unexpected response"}));if(!response.ok)throw new Error(data.detail||"Request failed");return data}
+let currentTicket=null;
+async function openTicket(ticketId){currentTicket=null;el("ticket-backdrop").style.display="flex";el("ticket-detail-loading").hidden=false;el("ticket-detail-content").hidden=true;el("ticket-detail-loading").textContent="Loading ticket…";el("ticket-detail-notice").textContent="";try{const canEdit=currentSession&&currentSession.role!=="viewer";const pair=canEdit?await Promise.all([api("/api/v1/tickets/"+encodeURIComponent(ticketId)),api("/api/v1/assignees")]):[await api("/api/v1/tickets/"+encodeURIComponent(ticketId)),{data:[]}];currentTicket=pair[0].data;const ticket=currentTicket;el("ticket-detail-number").textContent="#"+ticket.ticket_number;el("ticket-detail-heading").textContent=ticket.title;el("ticket-detail-description").textContent=ticket.description||"No description provided.";el("ticket-detail-status").value=ticket.status;el("ticket-detail-priority").value=ticket.priority;const assignee=el("ticket-detail-assignee");assignee.replaceChildren();const unassigned=document.createElement("option");unassigned.value="";unassigned.textContent="Unassigned";assignee.append(unassigned);for(const user of pair[1].data){const option=document.createElement("option");option.value=user.id;option.textContent=user.display_name||user.email;assignee.append(option)}assignee.value=ticket.assigned_to||"";el("ticket-detail-status").disabled=!canEdit;el("ticket-detail-priority").disabled=!canEdit;assignee.disabled=!canEdit;el("ticket-detail-save").hidden=!canEdit;el("ticket-comment-form").hidden=!canEdit;renderTicketComments(ticket.comments||[]);renderTicketEvents(ticket.events||[]);el("ticket-detail-loading").hidden=true;el("ticket-detail-content").hidden=false}catch(error){el("ticket-detail-loading").textContent=error.message}}
+function renderTicketComments(comments){const list=el("ticket-comments");list.replaceChildren();el("ticket-comment-count").textContent=comments.length+" comments";if(!comments.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="No comments yet.";list.append(empty);return}for(const comment of comments){const item=document.createElement("article");item.className="ticket-comment";const meta=document.createElement("div");meta.className="ticket-comment-meta";const author=document.createElement("strong");author.textContent=comment.author_name||"Workspace member";meta.append(author);const date=document.createElement("span");date.textContent=formatDate(comment.created_at);meta.append(date);if(comment.is_internal){const label=document.createElement("span");label.textContent="Internal note";meta.append(label)}const body=document.createElement("div");body.textContent=comment.body;item.append(meta,body);list.append(item)}}
+function renderTicketEvents(events){const list=el("ticket-events");list.replaceChildren();for(const event of events.slice(-30).reverse()){const item=document.createElement("div");item.className="ticket-event";let detail={};try{detail=JSON.parse(event.event_data||"{}")}catch{}item.textContent=event.event_type.replaceAll("."," ").replaceAll("_"," ")+(Object.keys(detail).length?" · "+Object.keys(detail).join(", "):"")+" · "+formatDate(event.created_at);list.append(item)}}
+function closeTicketDetail(){el("ticket-backdrop").style.display="none";currentTicket=null;el("ticket-comment-form").reset();el("ticket-comment-error").textContent=""}
+el("ticket-detail-close").addEventListener("click",closeTicketDetail);
+el("ticket-detail-save").addEventListener("click",async()=>{if(!currentTicket)return;const changes={};if(el("ticket-detail-status").value!==currentTicket.status)changes.status=el("ticket-detail-status").value;if(el("ticket-detail-priority").value!==currentTicket.priority)changes.priority=el("ticket-detail-priority").value;if((el("ticket-detail-assignee").value||null)!==(currentTicket.assigned_to||null))changes.assigned_to=el("ticket-detail-assignee").value||null;if(!Object.keys(changes).length){el("ticket-detail-notice").textContent="No changes to save.";return}const button=el("ticket-detail-save");button.disabled=true;try{await api("/api/v1/tickets/"+encodeURIComponent(currentTicket.id),{method:"PATCH",body:JSON.stringify(changes)});el("ticket-detail-notice").textContent="Ticket updated.";await openTicket(currentTicket.id);await load()}catch(error){el("ticket-detail-notice").textContent=error.message}finally{button.disabled=false}});
+el("ticket-comment-form").addEventListener("submit",async event=>{event.preventDefault();if(!currentTicket)return;const button=el("ticket-comment-form").querySelector('button[type="submit"]');button.disabled=true;el("ticket-comment-error").textContent="";try{await api("/api/v1/tickets/"+encodeURIComponent(currentTicket.id)+"/comments",{method:"POST",body:JSON.stringify({body:el("ticket-comment-body").value,is_internal:el("ticket-comment-internal").checked})});await openTicket(currentTicket.id);await load()}catch(error){el("ticket-comment-error").textContent=error.message}finally{button.disabled=false}});
 function openModal(){opener=document.activeElement;backdrop.style.display="flex";el("title").focus()}
 function closeModal(){backdrop.style.display="none";el("form").reset();el("form-error").textContent="";if(opener&&typeof opener.focus==="function")opener.focus()}
 el("create").addEventListener("click",openModal);
@@ -198,17 +242,20 @@ document.addEventListener("keydown",(event)=>{if(event.key==="Escape"&&backdrop.
 function formatDate(value){const date=new Date(value);if(Number.isNaN(date.getTime()))return "—";return new Intl.DateTimeFormat(undefined,{day:"numeric",month:"short"}).format(date)}
 function updateMetrics(rows){const counts={open:0,in_progress:0,waiting:0,resolved:0,closed:0};rows.forEach(ticket=>{if(Object.hasOwn(counts,ticket.status))counts[ticket.status]++});el("open").textContent=counts.open;el("progress").textContent=counts.in_progress;el("waiting").textContent=counts.waiting;el("resolved").textContent=counts.resolved+counts.closed;el("nav-total").textContent=rows.length;el("count-all").textContent=rows.length;el("count-open").textContent=counts.open;el("count-progress").textContent=counts.in_progress;el("count-waiting").textContent=counts.waiting;el("count-resolved").textContent=counts.resolved+counts.closed}
 function renderRows(){const body=el("tickets");body.replaceChildren();const query=currentQuery.trim().toLowerCase();const rows=allTickets.filter(ticket=>{const statusMatch=currentFilter==="all"||(currentFilter==="resolved"?(ticket.status==="resolved"||ticket.status==="closed"):ticket.status===currentFilter);const queryMatch=!query||(ticket.title+" "+ticket.ticket_number).toLowerCase().includes(query);return statusMatch&&queryMatch});el("result-count").textContent=rows.length+" of "+allTickets.length+" tickets";if(!rows.length){const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=4;cell.className="empty";const strong=document.createElement("strong");strong.textContent=allTickets.length?"No matching tickets":"No tickets yet";const detail=document.createElement("p");detail.textContent=allTickets.length?"Try another filter or search term.":"Create your first ticket to start tracking service work.";cell.append(strong,detail);row.append(cell);body.append(row);return}
-rows.forEach(ticket=>{const row=document.createElement("tr");const title=document.createElement("td");const strong=document.createElement("span");strong.className="ticket-title";strong.textContent=ticket.title;const number=document.createElement("span");number.className="ticket-number";number.textContent="#"+ticket.ticket_number;title.append(strong,number);const statusCell=document.createElement("td");const status=document.createElement("span");status.className="status status-"+ticket.status;const dot=document.createElement("span");dot.className="status-dot";dot.setAttribute("aria-hidden","true");status.append(dot,document.createTextNode(ticket.status.replaceAll("_"," ")));statusCell.append(status);const priority=document.createElement("td");priority.className="priority priority-"+ticket.priority;priority.textContent=ticket.priority;const updated=document.createElement("td");updated.className="date-cell";updated.textContent=formatDate(ticket.updated_at);row.append(title,statusCell,priority,updated);body.append(row)})}
+rows.forEach(ticket=>{const row=document.createElement("tr");const title=document.createElement("td");const strong=document.createElement("span");strong.className="ticket-title";strong.textContent=ticket.title;const number=document.createElement("span");number.className="ticket-number";number.textContent="#"+ticket.ticket_number;title.append(strong,number);const statusCell=document.createElement("td");const status=document.createElement("span");status.className="status status-"+ticket.status;const dot=document.createElement("span");dot.className="status-dot";dot.setAttribute("aria-hidden","true");status.append(dot,document.createTextNode(ticket.status.replaceAll("_"," ")));statusCell.append(status);const priority=document.createElement("td");priority.className="priority priority-"+ticket.priority;priority.textContent=ticket.priority;const updated=document.createElement("td");updated.className="date-cell";updated.textContent=formatDate(ticket.updated_at);row.append(title,statusCell,priority,updated);row.tabIndex=0;row.setAttribute("aria-label","Open ticket #"+ticket.ticket_number);row.addEventListener("click",()=>openTicket(ticket.id));row.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openTicket(ticket.id)}});body.append(row)})}
 function setFilter(value){currentFilter=value;document.querySelectorAll("[data-filter]").forEach(button=>{const active=button.dataset.filter===value;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active))});renderRows()}
 document.querySelectorAll("[data-filter]").forEach(button=>button.addEventListener("click",()=>setFilter(button.dataset.filter)));
 el("ticket-search").addEventListener("input",event=>{currentQuery=event.target.value;el("global-search").value=currentQuery;renderRows()});
 el("global-search").addEventListener("input",event=>{currentQuery=event.target.value;el("ticket-search").value=currentQuery;renderRows()});
-async function load(){try{const pair=await Promise.all([api("/api/v1/session"),api("/api/v1/tickets?limit=50"),api("/api/v1/workspaces")]);const session=pair[0];el("workspace").textContent=session.organization.name;const workspaceSelect=el("mobile-workspace");workspaceSelect.replaceChildren();pair[2].data.forEach(workspace=>{const option=document.createElement("option");option.value=workspace.id;option.textContent=workspace.name;workspaceSelect.append(option)});workspaceSelect.value=session.organization.id;workspaceSelect.disabled=!session.can_switch_workspaces;el("signout").hidden=!session.can_switch_workspaces;const display=session.user.display_name||session.user.email;el("avatar").textContent=display.slice(0,2).toUpperCase();el("avatar").title=display;el("welcome").textContent="Signed in as "+display+" · Your team's service workload at a glance.";allTickets=pair[1].data;updateMetrics(allTickets);renderRows()}catch(error){message(error.message);const body=el("tickets");body.replaceChildren();const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=4;cell.className="empty";const strong=document.createElement("strong");strong.textContent="Unable to load tickets";const detail=document.createElement("p");detail.textContent="Refresh the page to retry. "+error.message;cell.append(strong,detail);row.append(cell);body.append(row)}}
+let currentSession=null;
+async function load(){try{const pair=await Promise.all([api("/api/v1/session"),api("/api/v1/tickets?limit=50"),api("/api/v1/workspaces")]);const session=pair[0];currentSession=session;const canManageInvitations=["owner","admin"].includes(session.role);el("invitations-nav").hidden=!canManageInvitations;el("invitations-nav-mobile").hidden=!canManageInvitations;el("workspace").textContent=session.organization.name;const workspaceSelect=el("mobile-workspace");workspaceSelect.replaceChildren();pair[2].data.forEach(workspace=>{const option=document.createElement("option");option.value=workspace.id;option.textContent=workspace.name;workspaceSelect.append(option)});workspaceSelect.value=session.organization.id;workspaceSelect.disabled=!session.can_switch_workspaces;el("signout").hidden=!session.can_switch_workspaces;const display=session.user.display_name||session.user.email;el("avatar").textContent=display.slice(0,2).toUpperCase();el("avatar").title=display;el("welcome").textContent="Signed in as "+display+" · Your team's service workload at a glance.";allTickets=pair[1].data;updateMetrics(allTickets);renderRows()}catch(error){message(error.message);const body=el("tickets");body.replaceChildren();const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=4;cell.className="empty";const strong=document.createElement("strong");strong.textContent="Unable to load tickets";const detail=document.createElement("p");detail.textContent="Refresh the page to retry. "+error.message;cell.append(strong,detail);row.append(cell);body.append(row)}}
 el("form").addEventListener("submit",async event=>{event.preventDefault();const button=el("form").querySelector('button[type="submit"]');button.disabled=true;button.textContent="Creating…";el("form-error").textContent="";try{await api("/api/v1/tickets",{method:"POST",body:JSON.stringify({title:el("title").value,description:el("description").value,priority:el("priority").value})});closeModal();message("Ticket created.");await load()}catch(error){el("form-error").textContent=error.message}finally{button.disabled=false;button.textContent="Create ticket"}});
 async function loadCustomers(){const body=el("customers");body.replaceChildren();try{const result=await api("/api/v1/customers");window.customerRows=result.data;renderCustomers()}catch(error){el("customers-notice").textContent=error.message}}
 function renderCustomers(){const body=el("customers");body.replaceChildren();const q=el("customer-search").value.trim().toLowerCase();const rows=(window.customerRows||[]).filter(c=>(c.name+" "+(c.email||"")+" "+(c.external_reference||"")).toLowerCase().includes(q));if(!rows.length){const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=4;cell.className="empty";cell.textContent=q?"No matching customers.":"No customers yet. Add a customer to link them to tickets.";row.append(cell);body.append(row);return}for(const customer of rows){const row=document.createElement("tr");for(const value of [customer.name,customer.email||"—",customer.external_reference||"—",String(customer.ticket_count)]){const cell=document.createElement("td");cell.textContent=value;row.append(cell)}body.append(row)}}
 async function loadReports(){el("reports-notice").textContent="";try{const result=await api("/api/v1/reports/summary");const d=result.data;el("report-total").textContent=d.total;el("report-open").textContent=d.open;el("report-resolved").textContent=d.resolved;el("report-urgent").textContent=d.urgent;for(const [target,rows,key] of [["report-status",d.by_status,"status"],["report-priority",d.by_priority,"priority"]]){const body=el(target);body.replaceChildren();for(const item of rows){const row=document.createElement("tr");const label=document.createElement("td");label.textContent=item[key].replaceAll("_"," ");const count=document.createElement("td");count.textContent=item.count;row.append(label,count);body.append(row)}}}catch(error){el("reports-notice").textContent=error.message}}
-function showView(view){const selected=["customers","reports"].includes(view)?view:"overview";for(const name of ["overview","customers","reports"])el("view-"+name).hidden=name!==selected;document.querySelectorAll("[data-view-link]").forEach(link=>{const active=link.dataset.viewLink===selected;link.classList.toggle("active",active);if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current")});el("global-search").hidden=selected!=="overview";el("create").hidden=selected!=="overview";const label=selected==="overview"?"Overview":selected[0].toUpperCase()+selected.slice(1);document.querySelector(".crumb strong").textContent=label;if(selected==="customers")loadCustomers();if(selected==="reports")loadReports()}
+async function loadInvitations(){const body=el("invitation-rows");body.replaceChildren();el("invitations-notice").textContent="";try{const result=await api("/api/v1/auth/invitations",{method:"GET"});window.invitationRows=result.data||[];renderInvitations()}catch(error){el("invitations-notice").textContent=error.message;const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=6;cell.className="empty";cell.textContent=error.message;row.append(cell);body.append(row)}}
+function renderInvitations(){const body=el("invitation-rows");body.replaceChildren();const rows=window.invitationRows||[];if(!rows.length){const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=6;cell.className="empty";cell.textContent="No invitations have been sent.";row.append(cell);body.append(row);return}for(const invitation of rows){const row=document.createElement("tr");for(const value of [invitation.email,invitation.role,formatDate(invitation.created_at),formatDate(invitation.expires_at)]){const cell=document.createElement("td");cell.textContent=value;row.append(cell)}const status=document.createElement("td");const expired=Date.parse(invitation.expires_at)<=Date.now();status.textContent=invitation.accepted_at?"Accepted":invitation.revoked_at?"Revoked":expired?"Expired":"Pending";row.append(status);const action=document.createElement("td");if(!invitation.accepted_at&&!invitation.revoked_at&&!expired){const button=document.createElement("button");button.type="button";button.className="button button-quiet";button.textContent="Revoke";button.addEventListener("click",async()=>{button.disabled=true;try{await api("/api/v1/auth/invitations/revoke",{method:"POST",body:JSON.stringify({invitation_id:invitation.id})});await loadInvitations()}catch(error){el("invitations-notice").textContent=error.message;button.disabled=false}});action.append(button)}row.append(action);body.append(row)}}
+function showView(view){const selected=["customers","reports","invitations"].includes(view)?view:"overview";for(const name of ["overview","customers","reports","invitations"])el("view-"+name).hidden=name!==selected;document.querySelectorAll("[data-view-link]").forEach(link=>{const active=link.dataset.viewLink===selected;link.classList.toggle("active",active);if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current")});el("global-search").hidden=selected!=="overview";el("create").hidden=selected!=="overview";const label=selected==="overview"?"Overview":selected[0].toUpperCase()+selected.slice(1);document.querySelector(".crumb strong").textContent=label;if(selected==="customers")loadCustomers();if(selected==="reports")loadReports();if(selected==="invitations")loadInvitations()}
 window.addEventListener("hashchange",()=>showView(location.hash.slice(1)==="ticket-list"?"overview":location.hash.slice(1)));
 document.querySelectorAll("[data-view-link]").forEach(link=>link.addEventListener("click",()=>showView(link.dataset.viewLink)));
 el("customer-toggle").addEventListener("click",()=>{el("customer-form").hidden=!el("customer-form").hidden;if(!el("customer-form").hidden)el("customer-name").focus()});
@@ -216,6 +263,9 @@ el("customer-cancel").addEventListener("click",()=>{el("customer-form").reset();
 el("customer-search").addEventListener("input",renderCustomers);
 el("customer-form").addEventListener("submit",async event=>{event.preventDefault();const button=el("customer-form").querySelector('button[type="submit"]');button.disabled=true;el("customer-error").textContent="";try{await api("/api/v1/customers",{method:"POST",body:JSON.stringify({name:el("customer-name").value,email:el("customer-email").value,external_reference:el("customer-reference").value})});el("customer-form").reset();el("customer-form").hidden=true;await loadCustomers();el("customers-notice").textContent="Customer created."}catch(error){el("customer-error").textContent=error.message}finally{button.disabled=false}});
 el("reports-refresh").addEventListener("click",loadReports);
+el("invitations-refresh").addEventListener("click",loadInvitations);
+el("invitation-create-form").addEventListener("submit",async event=>{event.preventDefault();const button=el("invitation-create-form").querySelector('button[type="submit"]');button.disabled=true;el("invite-error").textContent="";try{await api("/api/v1/auth/invitations",{method:"POST",body:JSON.stringify({email:el("invite-email").value,role:el("invite-role").value})});el("invitation-create-form").reset();el("invitations-notice").textContent="Invitation sent.";await loadInvitations()}catch(error){el("invite-error").textContent=error.message}finally{button.disabled=false}});
+
 showView(location.hash.slice(1));load();
 </script>
 </body>
@@ -387,6 +437,147 @@ async function api(request, env, member) {
     ]);
     return json({ data: { total: totals?.total || 0, open: totals?.open || 0, resolved: totals?.resolved || 0, urgent: totals?.urgent || 0, by_status: statuses.results || [], by_priority: priorities.results || [] } });
   }
+
+  if (url.pathname === "/api/v1/assignees" && request.method === "GET") {
+    if (member.role === "viewer") return problem(403, "Insufficient permissions", "Workspace viewers cannot access assignment details.");
+    const result = await env.DB.prepare(
+      "SELECT u.id, u.display_name, u.email, m.role FROM memberships m " +
+      "JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? AND m.status = 'active' " +
+      "ORDER BY u.display_name COLLATE NOCASE ASC LIMIT 200"
+    ).bind(member.organization_id).all();
+    return json({ data: result.results || [] });
+  }
+
+  const ticketDetailMatch = url.pathname.match(/^\/api\/v1\/tickets\/([A-Za-z0-9-]{1,64})$/);
+  const ticketCommentMatch = url.pathname.match(/^\/api\/v1\/tickets\/([A-Za-z0-9-]{1,64})\/comments$/);
+
+  if (ticketDetailMatch && request.method === "GET") {
+    const ticketId = ticketDetailMatch[1];
+    const ticket = await env.DB.prepare(
+      "SELECT t.id, t.ticket_number, t.title, t.description, t.status, t.priority, t.customer_id, " +
+      "CASE WHEN assignee.id IS NOT NULL THEN t.assigned_to ELSE NULL END AS assigned_to, " +
+      "CASE WHEN creator.id IS NOT NULL THEN t.created_by ELSE NULL END AS created_by, t.created_at, t.updated_at, c.name AS customer_name, " +
+      "assignee.display_name AS assignee_name, creator.display_name AS creator_name " +
+      "FROM tickets t LEFT JOIN customers c ON c.id = t.customer_id AND c.organization_id = t.organization_id " +
+      "LEFT JOIN users assignee ON assignee.id = t.assigned_to AND EXISTS (SELECT 1 FROM memberships am WHERE am.user_id = assignee.id AND am.organization_id = t.organization_id) " +
+      "LEFT JOIN users creator ON creator.id = t.created_by AND EXISTS (SELECT 1 FROM memberships cm WHERE cm.user_id = creator.id AND cm.organization_id = t.organization_id) " +
+      "WHERE t.id = ? AND t.organization_id = ? LIMIT 1"
+    ).bind(ticketId, member.organization_id).first();
+    if (!ticket) return problem(404, "Ticket not found", "This ticket does not exist in the active workspace.");
+    const canSeeInternal = member.role !== "viewer" ? 1 : 0;
+    const [events, comments] = await Promise.all([
+      env.DB.prepare(
+        "SELECT id, actor_user_id, event_type, event_data, created_at FROM ticket_events " +
+        "WHERE ticket_id = ? AND organization_id = ? ORDER BY created_at ASC LIMIT 200"
+      ).bind(ticketId, member.organization_id).all(),
+      env.DB.prepare(
+        "SELECT c.id, c.body, c.is_internal, c.created_at, u.display_name AS author_name " +
+        "FROM ticket_comments c JOIN users u ON u.id = c.author_user_id " +
+        "JOIN memberships author_membership ON author_membership.user_id = u.id AND author_membership.organization_id = c.organization_id " +
+        "WHERE c.ticket_id = ? AND c.organization_id = ? AND (? = 1 OR c.is_internal = 0) " +
+        "ORDER BY c.created_at ASC LIMIT 200"
+      ).bind(ticketId, member.organization_id, canSeeInternal).all()
+    ]);
+    return json({ data: { ...ticket, events: events.results || [], comments: comments.results || [] } });
+  }
+
+  if (ticketDetailMatch && request.method === "PATCH") {
+    if (!isSameOrigin(request)) return problem(403, "Cross-origin request blocked", "Requests must originate from this Odysseus workspace.");
+    if (member.role === "viewer") return problem(403, "Insufficient permissions", "Workspace viewers cannot update tickets.");
+    if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return problem(415, "Unsupported media type", "Send ticket changes as application/json.");
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return problem(413, "Payload too large", "Ticket changes are limited to 16 KB.");
+    let payload;
+    try { payload = JSON.parse(raw); } catch { return problem(400, "Invalid JSON", "The request body must contain valid JSON."); }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return problem(400, "Invalid update", "A JSON object is required.");
+    const allowed = new Set(["status", "priority", "assigned_to", "customer_id"]);
+    if (Object.keys(payload).some((key) => !allowed.has(key))) return problem(400, "Invalid update", "Only status, priority, assignee and customer can be changed.");
+    const changes = {};
+    if (Object.prototype.hasOwnProperty.call(payload, "status")) {
+      if (!VALID_STATUSES.has(payload.status)) return problem(400, "Invalid status", "The requested ticket status is not supported.");
+      changes.status = payload.status;
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, "priority")) {
+      if (!VALID_PRIORITIES.has(payload.priority)) return problem(400, "Invalid priority", "The requested ticket priority is not supported.");
+      changes.priority = payload.priority;
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, "assigned_to")) {
+      if (payload.assigned_to !== null && (typeof payload.assigned_to !== "string" || payload.assigned_to.length > 64)) {
+        return problem(400, "Invalid assignee", "Choose a valid workspace member.");
+      }
+      if (payload.assigned_to) {
+        const assignee = await env.DB.prepare(
+          "SELECT id FROM memberships WHERE organization_id = ? AND user_id = ? AND status = 'active' LIMIT 1"
+        ).bind(member.organization_id, payload.assigned_to).first();
+        if (!assignee) return problem(400, "Invalid assignee", "The assignee must be an active member of this workspace.");
+      }
+      changes.assigned_to = payload.assigned_to;
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, "customer_id")) {
+      if (payload.customer_id !== null && (typeof payload.customer_id !== "string" || payload.customer_id.length > 64)) {
+        return problem(400, "Invalid customer", "Choose a valid workspace customer.");
+      }
+      if (payload.customer_id) {
+        const customer = await env.DB.prepare(
+          "SELECT id FROM customers WHERE id = ? AND organization_id = ? LIMIT 1"
+        ).bind(payload.customer_id, member.organization_id).first();
+        if (!customer) return problem(400, "Invalid customer", "The customer must belong to this workspace.");
+      }
+      changes.customer_id = payload.customer_id;
+    }
+    if (!Object.keys(changes).length) return problem(400, "Empty update", "Provide at least one supported ticket field to update.");
+    const existing = await env.DB.prepare(
+      "SELECT id FROM tickets WHERE id = ? AND organization_id = ? LIMIT 1"
+    ).bind(ticketDetailMatch[1], member.organization_id).first();
+    if (!existing) return problem(404, "Ticket not found", "This ticket does not exist in the active workspace.");
+    const now = new Date().toISOString();
+    const fields = Object.keys(changes);
+    const assignments = fields.map((field) => field + " = ?");
+    assignments.push("updated_at = ?");
+    const values = fields.map((field) => changes[field]);
+    values.push(now, ticketDetailMatch[1], member.organization_id);
+    const update = env.DB.prepare(
+      "UPDATE tickets SET " + assignments.join(", ") + " WHERE id = ? AND organization_id = ?"
+    ).bind(...values);
+    const event = env.DB.prepare(
+      "INSERT INTO ticket_events (id, organization_id, ticket_id, actor_user_id, event_type, event_data, created_at) VALUES (?, ?, ?, ?, 'ticket.updated', ?, ?)"
+    ).bind(crypto.randomUUID(), member.organization_id, ticketDetailMatch[1], member.user_id, JSON.stringify(changes), now);
+    const results = await env.DB.batch([update, event]);
+    if (!results?.[0]?.meta?.changes) return problem(404, "Ticket not found", "This ticket no longer exists in the active workspace.");
+    return json({ updated: true, changes });
+  }
+
+  if (ticketCommentMatch && request.method === "POST") {
+    if (!isSameOrigin(request)) return problem(403, "Cross-origin request blocked", "Requests must originate from this Odysseus workspace.");
+    if (member.role === "viewer") return problem(403, "Insufficient permissions", "Workspace viewers cannot comment on tickets.");
+    if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return problem(415, "Unsupported media type", "Send comment data as application/json.");
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return problem(413, "Payload too large", "Ticket comments are limited to 16 KB.");
+    let payload;
+    try { payload = JSON.parse(raw); } catch { return problem(400, "Invalid JSON", "The request body must contain valid JSON."); }
+    const body = typeof payload?.body === "string" ? payload.body.trim() : "";
+    const isInternal = payload?.is_internal === true;
+    if (!body || body.length > 10000) return problem(400, "Invalid comment", "Comment text is required and must be 10,000 characters or fewer.");
+    if (payload?.is_internal !== undefined && typeof payload.is_internal !== "boolean") return problem(400, "Invalid comment", "Internal comment must be true or false.");
+    const ticketId = ticketCommentMatch[1];
+    const existing = await env.DB.prepare(
+      "SELECT id FROM tickets WHERE id = ? AND organization_id = ? LIMIT 1"
+    ).bind(ticketId, member.organization_id).first();
+    if (!existing) return problem(404, "Ticket not found", "This ticket does not exist in the active workspace.");
+    const commentId = crypto.randomUUID();
+    const eventId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare("UPDATE tickets SET updated_at = ? WHERE id = ? AND organization_id = ?")
+        .bind(now, ticketId, member.organization_id),
+      env.DB.prepare("INSERT INTO ticket_comments (id, organization_id, ticket_id, author_user_id, body, is_internal, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(commentId, member.organization_id, ticketId, member.user_id, body, isInternal ? 1 : 0, now),
+      env.DB.prepare("INSERT INTO ticket_events (id, organization_id, ticket_id, actor_user_id, event_type, event_data, created_at) VALUES (?, ?, ?, ?, 'ticket.comment_added', ?, ?)")
+        .bind(eventId, member.organization_id, ticketId, member.user_id, JSON.stringify({ comment_id: commentId, is_internal: isInternal }), now)
+    ]);
+    return json({ id: commentId, body, is_internal: isInternal, created_at: now }, 201);
+  }
+
   if (url.pathname === "/api/v1/tickets" && request.method === "GET") {
     const parsed = Number(url.searchParams.get("limit") || 25);
     const limit = Number.isInteger(parsed) ? Math.min(Math.max(parsed, 1), 50) : 25;
