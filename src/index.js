@@ -1,5 +1,6 @@
 import { handleAuthRequest, resolveSessionMember } from "./auth.js";
 import { AUTH_HTML } from "./auth-ui.js";
+import { createDatabaseProvider } from "./adapters/database-provider.js";
 
 const ACCESS_HEADER = "cf-access-jwt-assertion";
 const MAX_BODY_BYTES = 16 * 1024;
@@ -615,6 +616,9 @@ async function api(request, env, member) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (!env.DATABASE_PROVIDER) {
+      env = { ...env, DB: createDatabaseProvider({ provider: "d1", binding: env.DB }) };
+    }
     if (url.pathname === "/healthz") return secure(json({ status: "ok", service: "odysseus" }));
     if (url.pathname !== "/" && !url.pathname.startsWith("/api/")) return secure(problem(404, "Not found", "The requested resource does not exist."));
     try {
