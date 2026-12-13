@@ -65,11 +65,31 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          latest="$(gh release list --limit 1 --json tagName --jq '.[0].tagName // empty')"
+          latest="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\\.[0-9]+\\.[0-9]+
+            major="${BASH_REMATCH[1]}"
+            minor="${BASH_REMATCH[2]}"
+            patch="${BASH_REMATCH[3]}"
+            tag="v${major}.${minor}.$((10#$patch + 1))"
+          else
+            echo "Latest release tag '$latest' is not semantic version vMAJOR.MINOR.PATCH." >&2
+            exit 1
+          fi
+          archive="odysseus-$tag-source.tar.gz"
+          git archive --format=tar.gz --prefix="odysseus-$tag/" "$GITHUB_SHA" > "$archive"
+          gh release create "$tag" "$archive" \
+            --target "$GITHUB_SHA" \
+            --title "Odysseus $tag" \
+            --generate-notes
+          echo "Created release $tag from $GITHUB_SHA"
+ | sed -n '1p' || true)"
           if [[ -z "$latest" ]]; then
             version="$(node -p "require('./package.json').version")"
+            if [[ ! "$version" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then
+              echo "package.json version '$version' is not semantic version MAJOR.MINOR.PATCH." >&2
+              exit 1
+            fi
             tag="v$version"
-          elif [[ "$latest" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+          elif [[ "$latest" =~ ^v([0-9]+)\\.([0-9]+)\\.([0-9]+)$ ]]; then
             major="${BASH_REMATCH[1]}"
             minor="${BASH_REMATCH[2]}"
             patch="${BASH_REMATCH[3]}"
