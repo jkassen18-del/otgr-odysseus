@@ -126,10 +126,11 @@ test("ticket comments are tenant-scoped and internal notes are explicitly marked
   });
   assert.equal(response.status, 201);
   assert.equal((await response.json()).is_internal, true);
-  assert.equal(batch.length, 2);
-  assert.match(batch[0].sql, /INSERT INTO ticket_comments/);
-  assert.equal(batch[0].args[5], 1);
-  assert.match(batch[1].sql, /ticket.comment_added/);
+  assert.equal(batch.length, 3);
+  assert.match(batch[0].sql, /UPDATE tickets SET updated_at/);
+  assert.match(batch[1].sql, /INSERT INTO ticket_comments/);
+  assert.equal(batch[1].args[5], 1);
+  assert.match(batch[2].sql, /ticket.comment_added/);
 });
 
 test("workspace viewers cannot update tickets or add comments", async () => {
@@ -137,4 +138,23 @@ test("workspace viewers cannot update tickets or add comments", async () => {
   assert.equal(update.response.status, 403);
   const comment = await authenticatedRequest("/api/v1/tickets/" + ticketId + "/comments", "POST", { body: "Note" }, "viewer");
   assert.equal(comment.response.status, 403);
+});
+
+test("workspace viewers receive only public ticket comments", async () => {
+  let commentArgs;
+  const { response } = await authenticatedRequest("/api/v1/tickets/" + ticketId, "GET", undefined, "viewer", {
+    first(sql) {
+      if (sql.includes("FROM tickets t LEFT JOIN customers")) return {
+        id: ticketId, ticket_number: 13, title: "Public issue", description: "",
+        status: "open", priority: "normal", customer_id: null, assigned_to: null
+      };
+      return null;
+    },
+    all(sql, args) {
+      if (sql.includes("FROM ticket_comments")) commentArgs = args;
+      return { results: [] };
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(commentArgs[2], 0);
 });
