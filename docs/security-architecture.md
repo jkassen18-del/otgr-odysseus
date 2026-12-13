@@ -15,12 +15,12 @@ The Worker now accepts either a valid Odysseus session cookie or, as a compatibi
 
 Cloudflare Access must remain available for the existing OTGR workspace until the new authentication path has passed staging verification. Ordinary users must not be required to belong to the owner's Cloudflare Access tenant once the migration is complete. Infrastructure-only Access policies may remain separate.
 
-## Identity controls required before enabling standalone authentication
+## Identity controls and remaining rollout requirements
 
 - Store salted password verifiers and KDF parameters; never store plaintext passwords.
 - Store only hashes of opaque session tokens and email challenge tokens.
 - Use Secure, HttpOnly, SameSite cookies with bounded expiry and server-side revocation.
-- Enforce exact `Origin` checks on cookie-authenticated authentication and workspace-switch POST requests.
+- Enforce exact `Origin` checks on cookie-authenticated authentication, workspace-switch and ticket-mutation POST requests.
 - Make email challenges purpose-bound, short-lived, single-use and attempt-limited.
 - Apply rate limits to login, registration, passwordless requests, verification and password reset. Do not reveal account existence in passwordless request responses.
 - Require verified email ownership before creating an active membership or accepting an invitation.
