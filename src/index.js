@@ -1,6 +1,7 @@
 import { handleAuthRequest, resolveSessionMember } from "./auth.js";
 import { AUTH_HTML } from "./auth-ui.js";
 import { createDatabaseProvider } from "./adapters/database-provider.js";
+import { listIntegrationCatalog } from "./integrations/catalog.js";
 
 const ACCESS_HEADER = "cf-access-jwt-assertion";
 const MAX_BODY_BYTES = 16 * 1024;
@@ -368,6 +369,9 @@ function secure(response) {
 
 async function api(request, env, member) {
   const url = new URL(request.url);
+  if (url.pathname === "/api/v1/integrations/catalog" && request.method === "GET") {
+    return json({ data: listIntegrationCatalog() });
+  }
   if (url.pathname === "/api/v1/session" && request.method === "GET") {
     return json({ user: { id: member.user_id, email: member.email, display_name: member.display_name }, organization: { id: member.organization_id, name: member.organization_name }, role: member.role, can_switch_workspaces: Boolean(member.session_id) });
   }
