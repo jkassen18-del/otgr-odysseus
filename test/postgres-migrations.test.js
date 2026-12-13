@@ -125,13 +125,24 @@ test("PostgreSQL migrations support fresh installs and upgrades on a real Postgr
       options: "-c search_path=" + schema
     });
 
-    copyFileSync(join(migrationDirectory, "0001_initial.sql"), join(partialDirectory, "0001_initial.sql"));
-    copyFileSync(join(migrationDirectory, "0002_identity_multitenancy.sql"), join(partialDirectory, "0002_identity_multitenancy.sql"));
+    for (const filename of [
+      "0001_initial.sql", "0002_identity_multitenancy.sql",
+      "0003_workspace_sessions.sql", "0004_invitation_lifecycle.sql"
+    ]) copyFileSync(join(migrationDirectory, filename), join(partialDirectory, filename));
     const partial = await applyPostgresMigrations(pool, { directory: partialDirectory });
-    assert.deepEqual(partial.applied, ["0001_initial.sql", "0002_identity_multitenancy.sql"]);
+    assert.deepEqual(partial.applied, [
+      "0001_initial.sql", "0002_identity_multitenancy.sql",
+      "0003_workspace_sessions.sql", "0004_invitation_lifecycle.sql"
+    ]);
+
+    await pool.query("INSERT INTO organizations (id, name, slug) VALUES ('org-a', 'A', 'org-a')");
+    await pool.query("INSERT INTO users (id, email, display_name) VALUES ('user-a', 'Person@example.com', 'Person')");
+    await pool.query(
+      "INSERT INTO tickets (id, organization_id, ticket_number, title, created_by) VALUES ('ticket-existing', 'org-a', 7, 'Existing', 'user-a')"
+    );
 
     const upgraded = await applyPostgresMigrations(pool);
-    assert.deepEqual(upgraded.applied, ["0003_workspace_sessions.sql", "0004_invitation_lifecycle.sql", "0005_ticket_number_counters.sql"]);
+    assert.deepEqual(upgraded.applied, ["0005_ticket_number_counters.sql"]);
     assert.equal((await applyPostgresMigrations(pool)).applied.length, 0);
 
     const versions = await pool.query("SELECT version FROM odysseus_schema_migrations ORDER BY version");
@@ -150,16 +161,17 @@ test("PostgreSQL migrations support fresh installs and upgrades on a real Postgr
       "odysseus_schema_migrations"
     ]) assert.ok(tableNames.has(name), "missing table " + name);
 
-    await pool.query("INSERT INTO organizations (id, name, slug) VALUES ('org-a', 'A', 'org-a'), ('org-b', 'B', 'org-b')");
-    await pool.query("INSERT INTO users (id, email, display_name) VALUES ('user-a', 'Person@example.com', 'Person')");
+    await pool.query("INSERT INTO organizations (id, name, slug) VALUES ('org-b', 'B', 'org-b')");
     await assert.rejects(
       pool.query("INSERT INTO users (id, email, display_name) VALUES ('user-b', 'person@EXAMPLE.com', 'Duplicate')"),
       (error) => error.code === "23505"
     );
     await pool.query("INSERT INTO customers (id, organization_id, name) VALUES ('customer-a', 'org-a', 'Customer A')");
     await pool.query(
-      "INSERT INTO tickets (id, organization_id, customer_id, ticket_number, title, created_by) VALUES ('ticket-a', 'org-a', 'customer-a', 1, 'Ticket A', 'user-a')"
+      "INSERT INTO tickets (id, organization_id, customer_id, ticket_number, title, created_by) VALUES ('ticket-customer-a', 'org-a', 'customer-a', 8, 'Ticket A', 'user-a')"
     );
+    const counter = await pool.query("SELECT next_number FROM ticket_number_counters WHERE organization_id = 'org-a'");
+    assert.equal(Number(counter.rows[0].next_number), 8);
     await assert.rejects(
       pool.query(
         "INSERT INTO tickets (id, organization_id, customer_id, ticket_number, title, created_by) VALUES ('ticket-b', 'org-b', 'customer-a', 2, 'Cross-tenant', 'user-a')"
