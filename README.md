@@ -10,7 +10,7 @@ The initial foundation uses Cloudflare Workers for the application/API and Cloud
 - Existing Cloudflare Access JWT verification and membership-based sign-in (temporary compatibility path).
 - Tenant-scoped ticket reads and writes.
 - D1 schema for organizations, users, memberships, customers, tickets, events and comments.
-- Email-verified organization registration, password sign-in, passwordless sign-in links, password reset with session revocation, hashed server-side sessions and workspace switching, with Cloudflare Access retained as a compatibility path.
+- Email-verified organization registration, password and passwordless sign-in, password recovery, secure sessions, workspace switching and organization invitations with revocation, with Cloudflare Access retained as a compatibility path.
 - Additive identity schema for invitations and custom roles; invitation lifecycle and custom permission enforcement remain staged for subsequent implementation.
 - Ticket creation with validation, role checks and an audit event.
 - Separate staging and production Workers and D1 databases.
