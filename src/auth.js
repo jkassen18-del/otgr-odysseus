@@ -137,8 +137,8 @@ export async function handleAuthRequest(request, env) {
   if (!url.pathname.endsWith("/logout") && !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     return problem(415, "Unsupported media type", "Send authentication data as application/json.");
   }
-  if (url.pathname !== "/api/v1/auth/logout" && request.headers.get("Origin") && request.headers.get("Origin") !== url.origin) {
-    return problem(403, "Cross-origin request blocked", "Requests must originate from this Odysseus workspace.");
+  if (request.headers.get("Origin") !== url.origin) {
+    return problem(403, "Cross-origin request blocked", "Authentication requests must include the exact Odysseus origin.");
   }
 
   if (url.pathname === "/api/v1/auth/logout") {
@@ -225,6 +225,9 @@ export async function handleAuthRequest(request, env) {
     ).bind(body.challenge_id).first();
     if (!challenge || challenge.consumed_at || challenge.attempts >= 10 || Date.parse(challenge.expires_at) <= Date.now()) {
       return problem(400, "Verification expired", "This verification link is invalid or has expired. Register again to request a new link.");
+    }
+    if (await consumeRateLimit(env, "verify-email", challenge.email, request, 10)) {
+      return problem(429, "Too many attempts", "Wait before trying to verify this email again.", { "retry-after": "900" });
     }
     const suppliedHash = await hashOpaqueToken(body.token);
     if (suppliedHash !== challenge.token_hash) {
