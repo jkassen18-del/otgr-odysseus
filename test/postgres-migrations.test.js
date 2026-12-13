@@ -131,11 +131,11 @@ test("PostgreSQL migrations support fresh installs and upgrades on a real Postgr
     assert.deepEqual(partial.applied, ["0001_initial.sql", "0002_identity_multitenancy.sql"]);
 
     const upgraded = await applyPostgresMigrations(pool);
-    assert.deepEqual(upgraded.applied, ["0003_workspace_sessions.sql", "0004_invitation_lifecycle.sql"]);
+    assert.deepEqual(upgraded.applied, ["0003_workspace_sessions.sql", "0004_invitation_lifecycle.sql", "0005_ticket_number_counters.sql"]);
     assert.equal((await applyPostgresMigrations(pool)).applied.length, 0);
 
     const versions = await pool.query("SELECT version FROM odysseus_schema_migrations ORDER BY version");
-    assert.deepEqual(versions.rows.map((row) => Number(row.version)), [1, 2, 3, 4]);
+    assert.deepEqual(versions.rows.map((row) => Number(row.version)), [1, 2, 3, 4, 5]);
 
     const tables = await pool.query(
       "SELECT table_name FROM information_schema.tables WHERE table_schema = $1",
@@ -144,7 +144,7 @@ test("PostgreSQL migrations support fresh installs and upgrades on a real Postgr
     const tableNames = new Set(tables.rows.map((row) => row.table_name));
     for (const name of [
       "organizations", "users", "memberships", "customers", "tickets", "ticket_events",
-      "ticket_comments", "auth_credentials", "auth_sessions", "auth_challenges",
+      "ticket_comments", "ticket_number_counters", "auth_credentials", "auth_sessions", "auth_challenges",
       "signup_intents", "organization_invitations", "custom_roles", "role_permissions",
       "auth_rate_limits", "workspace_switch_events", "invitation_audit_events",
       "odysseus_schema_migrations"
