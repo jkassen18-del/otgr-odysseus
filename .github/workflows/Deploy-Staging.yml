@@ -72,8 +72,12 @@ jobs:
         run: |
           set -euo pipefail
           npx --yes wrangler@4.135.0 deploy --env staging
-          site_url="https://staging-odysseus.offthegroundrunning.co.za"
+          # Check the Worker origin directly. The custom staging hostname is protected by Cloudflare Access,
+          # so unauthenticated CI requests there correctly receive an HTTP 302 login redirect.
+          site_url="https://odysseus-staging.jbkassen.workers.dev"
+          public_url="https://staging-odysseus.offthegroundrunning.co.za"
           echo "site_url=$site_url" >> "$GITHUB_OUTPUT"
+          echo "public_url=$public_url" >> "$GITHUB_OUTPUT"
         id: deploy
 
       - name: Verify staging health endpoint
@@ -88,7 +92,8 @@ jobs:
               {
                 echo "## Staging deployment successful"
                 echo "- Release: ${{ steps.release.outputs.tag }}"
-                echo "- Site: $SITE_URL"
+                echo "- Worker health endpoint: $SITE_URL
+                echo "- Staging application: ${{ steps.deploy.outputs.public_url }}""
                 echo "- Health check: HTTP $status"
               } >> "$GITHUB_STEP_SUMMARY"
               exit 0
