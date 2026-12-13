@@ -178,6 +178,9 @@ export async function handleAuthRequest(request, env) {
     if (existingUser) return json({ accepted: true, message: "If this address can be registered, a verification email will be sent." }, 202);
     const existingOrganization = await env.DB.prepare("SELECT id FROM organizations WHERE slug = ? COLLATE NOCASE").bind(slug).first();
     if (existingOrganization) return problem(409, "Organization unavailable", "Choose a different organization name or slug.");
+    const pendingSlug = await env.DB.prepare("SELECT id FROM signup_intents WHERE organization_slug = ? COLLATE NOCASE AND consumed_at IS NULL AND expires_at > ? LIMIT 1")
+      .bind(slug, new Date().toISOString()).first();
+    if (pendingSlug) return problem(409, "Organization unavailable", "A registration is already using this workspace address. Choose another slug or retry later.");
 
     const verifier = await createPasswordVerifier(body.password);
     const challengeId = crypto.randomUUID();
@@ -249,7 +252,9 @@ export async function handleAuthRequest(request, env) {
     const sessionToken = createOpaqueToken();
     const sessionHash = await hashOpaqueToken(sessionToken);
     const expiresAt = new Date(Date.now() + identityConstants.sessionMaxAgeSeconds * 1000).toISOString();
-    const results = await env.DB.batch([
+    let results;
+    try {
+      results = await env.DB.batch([
       env.DB.prepare("UPDATE auth_challenges SET consumed_at = ? WHERE id = ? AND token_hash = ? AND consumed_at IS NULL AND attempts < 10 AND expires_at > ?")
         .bind(marker, challenge.challenge_id, suppliedHash, new Date().toISOString()),
       env.DB.prepare("INSERT INTO users (id, email, display_name, email_verified_at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM auth_challenges WHERE id = ? AND consumed_at = ?)")
@@ -264,7 +269,10 @@ export async function handleAuthRequest(request, env) {
         .bind(sessionId, userId, sessionHash, organizationId, expiresAt, userId, challenge.challenge_id, marker),
       env.DB.prepare("UPDATE signup_intents SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND EXISTS (SELECT 1 FROM auth_challenges WHERE id = ? AND consumed_at = ?)")
         .bind(marker, challenge.intent_id, challenge.challenge_id, marker)
-    ]);
+      ]);
+    } catch {
+      return problem(503, "Verification unavailable", "Odysseus could not complete verification. Retry shortly.");
+    }
     if (!results?.[1]?.meta?.changes || !results?.[5]?.meta?.changes) {
       return problem(400, "Verification failed", "This verification link has already been used or is no longer valid.");
     }
