@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createDatabaseProvider, SUPPORTED_DATABASE_PROVIDERS } from "../src/adapters/database-provider.js";
 
 test("database provider registry exposes only implemented providers", () => {
-  assert.deepEqual(SUPPORTED_DATABASE_PROVIDERS, ["d1", "libsql"]);
+  assert.deepEqual(SUPPORTED_DATABASE_PROVIDERS, ["d1", "libsql", "postgres"]);
 });
 
 test("D1 provider returns the validated runtime binding", () => {
@@ -19,11 +19,16 @@ test("libSQL provider wraps the client in the application's D1-compatible contra
   assert.equal(typeof database.close, "function");
 });
 
-test("provider registry rejects unimplemented PostgreSQL instead of silently misconfiguring it", () => {
-  assert.throws(
-    () => createDatabaseProvider({ provider: "postgres" }),
-    /Unsupported DATABASE_PROVIDER 'postgres'.*d1, libsql/
-  );
+test("PostgreSQL provider wraps a compatible pool", () => {
+  const pool = {
+    query: async () => ({ rows: [], rowCount: 0 }),
+    connect: async () => ({ query: async () => ({ rows: [], rowCount: 0 }), release() {} }),
+    end: async () => {}
+  };
+  const database = createDatabaseProvider({ provider: "postgres", client: pool });
+  assert.equal(typeof database.prepare, "function");
+  assert.equal(typeof database.batch, "function");
+  assert.equal(typeof database.close, "function");
 });
 
 test("provider registry validates required provider configuration", () => {
