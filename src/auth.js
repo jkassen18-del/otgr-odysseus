@@ -47,7 +47,8 @@ function getClientAddress(request) {
 
 async function consumeRateLimit(env, purpose, email, request, maximum = RATE_LIMIT) {
   const key = "odysseus-rate:" + purpose + ":" + email + ":" + getClientAddress(request);
-  const keyHash = await hashOpaqueToken(key);
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(key));
+  const keyHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
   const now = new Date();
   const nowIso = now.toISOString();
   const cutoffIso = new Date(now.getTime() - RATE_WINDOW_MS).toISOString();
