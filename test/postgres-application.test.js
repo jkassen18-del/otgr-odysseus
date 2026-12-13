@@ -221,8 +221,8 @@ test("PostgreSQL supports authentication, workspace, invitation, ticket and tena
       const revokeHash = await hashOpaqueToken(revokeToken);
       await pool.query(
         "INSERT INTO organization_invitations (id, organization_id, email, role, invited_by, token_hash, expires_at) VALUES " +
-        "('invite-accept', 'org-a', 'invitee@example.com', 'agent', 'owner-a', $1, NOW() + INTERVAL '1 day'), " +
-        "('invite-revoke', 'org-a', 'revokee@example.com', 'viewer', 'owner-a', $2, NOW() + INTERVAL '1 day')",
+        "('11111111-1111-4111-8111-111111111111', 'org-a', 'invitee@example.com', 'agent', 'owner-a', $1, NOW() + INTERVAL '1 day'), " +
+        "('22222222-2222-4222-8222-222222222222', 'org-a', 'revokee@example.com', 'viewer', 'owner-a', $2, NOW() + INTERVAL '1 day')",
         [acceptHash, revokeHash]
       );
 
@@ -236,16 +236,16 @@ test("PostgreSQL supports authentication, workspace, invitation, ticket and tena
       assert.equal(existingMember.status, 409);
 
       const revoked = await request("/api/v1/auth/invitations/revoke", {
-        method: "POST", body: { invitation_id: "invite-revoke" }
+        method: "POST", body: { invitation_id: "22222222-2222-4222-8222-222222222222" }
       });
       assert.equal(revoked.status, 200);
-      const revokeRow = await pool.query("SELECT revoked_at FROM organization_invitations WHERE id = 'invite-revoke'");
+      const revokeRow = await pool.query("SELECT revoked_at FROM organization_invitations WHERE id = '22222222-2222-4222-8222-222222222222'");
       assert.ok(revokeRow.rows[0].revoked_at);
 
       const accepted = await request("/api/v1/auth/invitations/accept", {
         method: "POST",
         body: {
-          invitation_id: "invite-accept",
+          invitation_id: "11111111-1111-4111-8111-111111111111",
           token: acceptToken,
           display_name: "Invited User",
           password: "invitee-password-12345"
