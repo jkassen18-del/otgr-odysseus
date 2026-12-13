@@ -85,7 +85,7 @@ jobs:
       shard_count: ${{ steps.plan.outputs.shard_count }}
     steps:
       - name: Check out caller repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Build balanced shard plan
@@ -121,7 +121,7 @@ jobs:
       RETRIES: ${{ inputs.retries }}
     steps:
       - name: Check out caller repository
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Prepare shard arguments
@@ -182,7 +182,7 @@ jobs:
     steps:
       - name: Check out caller repository
         if: inputs.aggregate-command != ''
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Download shard reports
