@@ -15,6 +15,7 @@ const encoder = new TextEncoder();
 const CHALLENGE_TTL_MS = 24 * 60 * 60 * 1000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT = 5;
+const DUMMY_VERIFIER = createPasswordVerifier("odysseus-dummy-password-verifier-not-a-real-account");
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -187,12 +188,16 @@ export async function handleAuthRequest(request, env) {
     const nowIso = now.toISOString();
     const expiresAt = new Date(now.getTime() + CHALLENGE_TTL_MS).toISOString();
     const expiredMarker = new Date(now.getTime() - 1).toISOString();
-    await env.DB.batch([
-      env.DB.prepare("UPDATE signup_intents SET consumed_at = ? WHERE email = ? COLLATE NOCASE AND consumed_at IS NULL AND expires_at <= ?").bind(expiredMarker, email, nowIso),
-      env.DB.prepare("UPDATE auth_challenges SET consumed_at = ? WHERE email = ? COLLATE NOCASE AND purpose = 'verify_email' AND consumed_at IS NULL AND expires_at <= ?").bind(expiredMarker, email, nowIso),
+    try {
+      await env.DB.batch([
+      env.DB.prepare("UPDATE signup_intents SET consumed_at = ? WHERE email = ? COLLATE NOCASE AND consumed_at IS NULL").bind(expiredMarker, email),
+      env.DB.prepare("UPDATE auth_challenges SET consumed_at = ? WHERE email = ? COLLATE NOCASE AND purpose = 'verify_email' AND consumed_at IS NULL").bind(expiredMarker, email),
       env.DB.prepare("INSERT INTO auth_challenges (id, email, purpose, token_hash, expires_at) VALUES (?, ?, 'verify_email', ?, ?)").bind(challengeId, email, tokenHash, expiresAt),
       env.DB.prepare("INSERT INTO signup_intents (id, email, display_name, organization_name, organization_slug, password_hash, password_salt, password_iterations, challenge_id, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(intentId, email, body.display_name.trim(), body.organization_name.trim(), slug, verifier.hash, verifier.salt, verifier.iterations, challengeId, expiresAt)
-    ]);
+      ]);
+    } catch {
+      return problem(503, "Registration unavailable", "Odysseus could not start registration. Retry shortly.");
+    }
     try {
       await sendAuthEmail(env, request, {
         email,
@@ -283,9 +288,11 @@ export async function handleAuthRequest(request, env) {
       iterations: account.password_iterations,
       salt: account.password_salt,
       hash: account.password_hash
-    } : null;
-    const valid = account && account.email_verified_at && await verifyPassword(body.password, verifier);
-    if (!valid) return problem(401, "Invalid credentials", "The email address or password is incorrect.");
+    } : await DUMMY_VERIFIER;
+    const passwordMatches = await verifyPassword(body.password, verifier);
+    if (!account || !account.email_verified_at || !passwordMatches) {
+      return problem(401, "Invalid credentials", "The email address or password is incorrect.");
+    }
     const membership = await env.DB.prepare(
       "SELECT organization_id FROM memberships WHERE user_id = ? AND status = 'active' ORDER BY created_at ASC LIMIT 1"
     ).bind(account.user_id).first();
