@@ -27,7 +27,7 @@ The existing Worker entry point and D1 binding remain supported. This is the OTG
 
 The Node HTTP adapter wraps the existing Fetch-standard application handler. The container can run on Azure Container Apps, Azure App Service (container), AWS ECS/Fargate, AWS App Runner, Kubernetes, or a customer's own VM/container platform.
 
-The Node runtime supports the existing libSQL path and now has PostgreSQL pool selection through `DATABASE_PROVIDER=postgres`. PostgreSQL wiring is not yet end-to-end supported: the current application queries and migration set remain SQLite-oriented. Keep PostgreSQL deployments disabled until the dialect-specific migration and real-engine integration phase is complete.
+The Node runtime supports the existing libSQL path and PostgreSQL pool selection through `DATABASE_PROVIDER=postgres`. A separate PostgreSQL schema migration set and transactional runner are now implemented and exercised against PostgreSQL 16 and 18 in CI. PostgreSQL is still not end-to-end supported because application queries retain SQLite-specific syntax; keep PostgreSQL deployments disabled until OFF-19 completes query portability and the full real-engine application suite.
 
 ## Database provider boundary
 
@@ -47,7 +47,7 @@ This is not yet a dialect-neutral repository layer. Existing SQL and migrations 
 
 1. Keep PostgreSQL-specific query execution and transaction semantics covered by unit and real-engine tests.
 2. Convert placeholders and result handling safely, without fragile global SQL replacement.
-3. Add a PostgreSQL migration set or a deliberate dialect-aware migration system.
+3. Add a PostgreSQL migration set or a deliberate dialect-aware migration system. **Implemented:** isolated `migrations-postgres/` history and checksum-protected runner; see `docs/postgres-migrations.md`.
 4. Cover differences in timestamps, booleans, JSON, collations, partial indexes, conflict handling and generated identifiers.
 5. Run the complete existing product and tenant-isolation test suite against PostgreSQL.
 6. Document backup, connection pooling, TLS and secret configuration for managed PostgreSQL services.
@@ -85,7 +85,7 @@ Background jobs, schedules, retries and dead-letter handling do not yet have a p
 
 ## Migration compatibility
 
-The existing migration set is SQLite/D1-oriented. The Node migration runner applies those migrations to libSQL. PostgreSQL, MySQL, Azure SQL and other SQL engines are not yet implemented. They must be added through explicit adapters and dialect-aware migrations rather than by pretending the existing SQL is portable.
+The existing `migrations/` set remains SQLite/D1-oriented and the Node migration runner applies it to libSQL. PostgreSQL has a separate `migrations-postgres/` history and `npm run migrate:postgres` runner. The runner serializes execution with a PostgreSQL advisory lock, stores SHA-256 checksums, and commits each schema migration and its version row in one transaction. PostgreSQL migration execution is covered against PostgreSQL 16 and 18 in CI. No cross-engine data transfer is included. MySQL, Azure SQL and other engines remain future, separate dialect implementations. See `docs/postgres-migrations.md`.
 
 ## Security requirements for every deployment
 
@@ -109,7 +109,8 @@ The existing migration set is SQLite/D1-oriented. The Node migration runner appl
 | Node.js PostgreSQL pool adapter and configuration | Implemented — query/migration compatibility pending |
 | Container image definition | Implemented |
 | libSQL migration runner | Implemented |
-| PostgreSQL dialect-specific migrations and full application query compatibility | Not implemented |
+| PostgreSQL dialect-specific schema migrations and migration runner | Implemented — real PostgreSQL 16/18 CI tests |
+| PostgreSQL full application query compatibility and tenant workflow suite | Not implemented — OFF-19 |
 | Customer-selectable email providers / SMTP | Not implemented |
 | Customer-configured OIDC / Entra ID / Cognito | Not implemented |
 | S3-compatible / Azure Blob storage adapters | Not implemented |
