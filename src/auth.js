@@ -223,7 +223,7 @@ export async function handleAuthRequest(request, env) {
     if (existingUser) return json({ accepted: true, message: "If this address can be registered, a verification email will be sent." }, 202);
     const existingOrganization = await env.DB.prepare("SELECT id FROM organizations WHERE lower(slug) = lower(?)").bind(slug).first();
     if (existingOrganization) return problem(409, "Organization unavailable", "Choose a different organization name or slug.");
-    const pendingSlug = await env.DB.prepare("SELECT id FROM signup_intents WHERE organization_lower(slug) = lower(?) AND lower(email) <> lower(?) AND consumed_at IS NULL AND expires_at > ? LIMIT 1")
+    const pendingSlug = await env.DB.prepare("SELECT id FROM signup_intents WHERE lower(organization_slug) = lower(?) AND lower(email) <> lower(?) AND consumed_at IS NULL AND expires_at > ? LIMIT 1")
       .bind(slug, email, new Date().toISOString()).first();
     if (pendingSlug) return problem(409, "Organization unavailable", "A registration is already using this workspace address. Choose another slug or retry later.");
 
