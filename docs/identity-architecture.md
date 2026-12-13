@@ -1,6 +1,6 @@
 # Identity and multi-tenant architecture
 
-**Status:** Phase 1 schema foundation. Authentication routes and the public onboarding experience are not enabled by this migration.
+**Status:** Phase 2 foundation implemented: email-verified organization registration, password sign-in, server-side sessions, sign-out and active-workspace switching. Passwordless sign-in, password reset, invitation lifecycle and granular custom-role enforcement remain pending.
 
 ## Product decisions
 
@@ -73,12 +73,13 @@ The migration adds `users.email_verified_at` and an optional `memberships.custom
 
 ## Rollout sequence
 
-1. **Schema foundation (this change):** additive identity, challenge, invitation, session, role and rate-limit tables.
-2. **Authentication API:** registration intent, verification, password login, passwordless request/verify, logout, session lookup and password reset.
-3. **Invitation lifecycle:** owner/admin invitation creation, email delivery, acceptance and revocation.
-4. **Workspace context:** multi-membership resolution, active workspace switching and server-enforced custom permissions.
-5. **UI and email:** standalone sign-in/onboarding screens, workspace switcher, invitation acceptance and transactional templates.
-6. **Compatibility transition:** retain Access fallback until the new path is verified in staging; then remove Access as a requirement for ordinary routes while keeping any infrastructure-only Access application separate.
+1. **Schema foundation:** additive identity, challenge, invitation, session, role and rate-limit tables.
+2. **Authentication baseline (implemented):** registration intent, email verification, password login, session lookup, sign-out and the initial sign-in/registration UI.
+3. **Workspace context (implemented):** multi-membership lookup, active workspace switching and an audit record for each switch.
+4. **Remaining authentication:** passwordless request/verify, password reset, session management and security notifications.
+5. **Invitation lifecycle:** owner/admin invitation creation, email delivery, acceptance and revocation.
+6. **Authorization and polish:** granular custom permissions, full account/workspace settings and expanded integration tests.
+7. **Compatibility transition:** retain Access fallback until the new path is verified in staging; then remove Access as a requirement for ordinary routes while keeping any infrastructure-only Access application separate.
 
 Each stage requires tests for authentication, authorization, expiry, replay, rate limiting and cross-organization isolation. Apply migrations to local or disposable test D1 first. Staging and production migrations and deployments require explicit approval.
 
@@ -91,3 +92,4 @@ The application will use a transactional email adapter. Production configuration
 - `APP_BASE_URL` — canonical public application origin used to construct links.
 
 The sender domain must have provider-required SPF/DKIM configuration. Do not enable email-based sign-in until provider delivery, bounce handling and rate limits have been verified in staging.
+\n\n## Implemented API surface\n\n| Method + path | Purpose |\n|---|---|\n| `POST /api/v1/auth/register` | Create a pending organization registration and send an email verification link. |\n| `POST /api/v1/auth/verify-email` | Consume a single-use verification link, create the owner membership and establish a session. |\n| `POST /api/v1/auth/login` | Verify an email/password credential and issue a server-side session cookie. |\n| `POST /api/v1/auth/logout` | Revoke the current session and clear the browser cookie. |\n| `GET /api/v1/workspaces` | List active memberships for the authenticated user. |\n| `POST /api/v1/workspaces/active` | Switch the session to an organization where the user has an active membership. |\n\nThe registration flow is disabled until Resend and the canonical application origin are configured. It returns a generic accepted response for an already-registered email address. Authentication POSTs require an exact `Origin` match, and login/registration/verification attempts are rate-limited using hashed keys.\n
