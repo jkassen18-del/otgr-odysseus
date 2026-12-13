@@ -18,6 +18,7 @@ CREATE TABLE workspace_switch_events (
 );
 
 CREATE INDEX idx_auth_rate_limits_updated_at ON auth_rate_limits(updated_at);
+CREATE INDEX idx_signup_intents_expiry ON signup_intents(expires_at);
 
 CREATE INDEX idx_workspace_switch_events_user_created
   ON workspace_switch_events(user_id, created_at DESC);
