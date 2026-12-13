@@ -35,7 +35,7 @@ Prerequisite: Node.js 22.
 
    npx wrangler@4.135.0 dev
 
-2. Apply the initial migration to the local database:
+2. Apply all pending migrations to the local database:
 
    npx wrangler@4.135.0 d1 migrations apply odysseus-local --local
 
