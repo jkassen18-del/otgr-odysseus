@@ -21,6 +21,7 @@ const client = createClient({
   authToken: process.env.DATABASE_AUTH_TOKEN || undefined
 });
 const env = {
+  DATABASE_PROVIDER: databaseProvider,
   DB: createDatabaseProvider({ provider: databaseProvider, client }),
   APP_BASE_URL: appBaseUrl.origin,
   RESEND_API_KEY: process.env.RESEND_API_KEY,
