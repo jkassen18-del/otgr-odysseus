@@ -1,0 +1,93 @@
+# Identity and multi-tenant architecture
+
+**Status:** Phase 1 schema foundation. Authentication routes and the public onboarding experience are not enabled by this migration.
+
+## Product decisions
+
+- Organizations may register independently or onboard members by invitation.
+- A person has one Odysseus user identity and may hold memberships in multiple organizations.
+- Email/password and passwordless email sign-in are supported product requirements.
+- Cloudflare Access remains a temporary compatibility authentication method for the existing OTGR workspace and a separate option for restricted infrastructure administration.
+- Ordinary customer access must not depend on the owner's Cloudflare Access tenant.
+- Tenant identity and authorization are resolved on the Worker. A request body, query parameter, URL path or browser state is never authoritative for the active organization.
+
+## Phase 1 database foundation
+
+Migration `0002_identity_multitenancy.sql` is additive and leaves the existing Access-based user and membership records intact.
+
+| Table | Responsibility |
+|---|---|
+| `auth_credentials` | Per-user password verifier metadata; plaintext passwords are never stored. |
+| `auth_sessions` | Hashed opaque session tokens, expiry, revocation and optional request fingerprints. |
+| `auth_challenges` | Hashed, expiring, purpose-bound email verification, passwordless and password-reset codes. |
+| `signup_intents` | Pending organization registrations held until email ownership is verified. |
+| `organization_invitations` | Organization-scoped, expiring invitations with constrained membership roles. |
+| `custom_roles` | Organization-owned role definitions. |
+| `role_permissions` | Permission keys assigned to organization-owned custom roles. |
+| `auth_rate_limits` | Hashed rate-limit keys and temporary lockout metadata. |
+
+The migration adds `users.email_verified_at` and an optional `memberships.custom_role_id`. Existing built-in membership roles remain supported.
+
+## Required authentication behavior
+
+### Password authentication
+
+1. Normalize and validate the email address.
+2. Verify the password using a salted, deliberately expensive password hash (PBKDF2-HMAC-SHA-256 via Web Crypto, with parameters stored alongside the verifier).
+3. Reject unverified identities and apply rate limits to both account and source dimensions.
+4. Issue a cryptographically random opaque session token. Store only its SHA-256 hash.
+5. Return the token only in a Secure, HttpOnly, SameSite=Lax cookie; never expose it to browser JavaScript.
+6. Rotate sessions on authentication and revoke them on logout, password reset and relevant account security events.
+
+### Passwordless authentication and email verification
+
+- Use cryptographically generated, short-lived, single-use codes or high-entropy links.
+- Store only a keyed/hash verifier, bind each challenge to its purpose and email, cap verification attempts, and consume it atomically.
+- Passwordless request responses must not reveal whether an email has an account.
+- Do not create a usable organization membership until the registration email has been verified.
+- Email delivery must use a configured transactional provider; missing provider configuration must fail closed rather than display or log codes.
+
+### Organization registration
+
+- Validate organization name and normalized slug; enforce uniqueness at the database boundary.
+- Keep the registration in `signup_intents` until the verification challenge succeeds.
+- On successful verification, create the user, organization and owner membership atomically, then establish a session.
+- Never accept a client-supplied owner role or organization ID as authorization.
+
+### Invitations and workspace switching
+
+- Invitations are bound to one organization, normalized email, inviter and allowed role; tokens are single-use and expire.
+- Acceptance requires a verified matching email. It creates a membership only for the organization referenced by the verified invitation.
+- A user may have multiple memberships. The selected organization must be revalidated against an active membership on every session/workspace switch.
+- The active organization is server-side session state, not an unchecked client-supplied tenant identifier.
+
+## Tenant authorization invariants
+
+1. Resolve the user from a valid server-side session or the temporary verified Access assertion.
+2. Resolve the active organization from server-side session state and confirm an active membership.
+3. Derive role and permissions from database records for that membership.
+4. Scope every tenant-owned read and write by the resolved organization ID.
+5. Use composite foreign keys for tenant-owned relationships wherever practical.
+6. Never trust hidden UI controls as authorization; enforce every permission in the Worker.
+7. Customer-facing identities and public comments must remain separate from internal memberships and internal comments.
+
+## Rollout sequence
+
+1. **Schema foundation (this change):** additive identity, challenge, invitation, session, role and rate-limit tables.
+2. **Authentication API:** registration intent, verification, password login, passwordless request/verify, logout, session lookup and password reset.
+3. **Invitation lifecycle:** owner/admin invitation creation, email delivery, acceptance and revocation.
+4. **Workspace context:** multi-membership resolution, active workspace switching and server-enforced custom permissions.
+5. **UI and email:** standalone sign-in/onboarding screens, workspace switcher, invitation acceptance and transactional templates.
+6. **Compatibility transition:** retain Access fallback until the new path is verified in staging; then remove Access as a requirement for ordinary routes while keeping any infrastructure-only Access application separate.
+
+Each stage requires tests for authentication, authorization, expiry, replay, rate limiting and cross-organization isolation. Apply migrations to local or disposable test D1 first. Staging and production migrations and deployments require explicit approval.
+
+## Email configuration
+
+The application will use a transactional email adapter. Production configuration must be supplied as Worker secrets/variables (never committed):
+
+- `RESEND_API_KEY` — provider API key secret.
+- `AUTH_EMAIL_FROM` — verified sender identity.
+- `APP_BASE_URL` — canonical public application origin used to construct links.
+
+The sender domain must have provider-required SPF/DKIM configuration. Do not enable email-based sign-in until provider delivery, bounce handling and rate limits have been verified in staging.
