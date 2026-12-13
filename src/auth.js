@@ -76,7 +76,7 @@ async function sendAuthEmail(env, request, { email, subject, heading, message, a
   const link = new URL("/", base);
   link.searchParams.set("verify", "1");
   link.searchParams.set("challenge", challengeId);
-  link.searchParams.set("token", token);
+  link.hash = "token=" + encodeURIComponent(token);
   const safeHeading = escapeHtml(heading);
   const safeMessage = escapeHtml(message);
   const safeAction = escapeHtml(actionLabel);
