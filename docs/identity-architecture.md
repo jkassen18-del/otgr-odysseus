@@ -24,7 +24,7 @@ Migrations `0002_identity_multitenancy.sql` and `0003_workspace_sessions.sql` ar
 | `organization_invitations` | Organization-scoped, expiring invitations with constrained membership roles. |
 | `custom_roles` | Organization-owned role definitions. |
 | `role_permissions` | Permission keys assigned to organization-owned custom roles. |
-| `auth_rate_limits` | Hashed rate-limit keys and temporary lockout metadata. |
+| `auth_rate_limits` | Hashed account/source rate-limit keys and temporary lockout metadata, pruned after seven days. |
 
 The migration adds `users.email_verified_at` and an optional `memberships.custom_role_id`. Existing built-in membership roles remain supported.
 
