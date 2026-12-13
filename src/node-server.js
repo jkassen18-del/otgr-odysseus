@@ -7,6 +7,16 @@ const appBaseUrl = new URL(process.env.APP_BASE_URL || "http://localhost:3000");
 const databaseProvider = process.env.DATABASE_PROVIDER || "libsql";
 const databaseUrl = process.env.DATABASE_URL;
 
+function integerSetting(name, fallback, minimum = 1) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < minimum) {
+    throw new Error(name + " must be an integer greater than or equal to " + minimum + ".");
+  }
+  return value;
+}
+
 if (!databaseUrl) {
   throw new Error("DATABASE_URL is required when running Odysseus on Node.js.");
 }
@@ -26,14 +36,18 @@ if (databaseProvider === "libsql") {
   const { Pool } = await import("pg");
   databaseClient = new Pool({
     connectionString: databaseUrl,
-    max: Number(process.env.DATABASE_POOL_MAX || 10),
-    idleTimeoutMillis: Number(process.env.DATABASE_IDLE_TIMEOUT_MS || 30000),
-    connectionTimeoutMillis: Number(process.env.DATABASE_CONNECTION_TIMEOUT_MS || 5000),
+    max: integerSetting("DATABASE_POOL_MAX", 10),
+    idleTimeoutMillis: integerSetting("DATABASE_IDLE_TIMEOUT_MS", 30000, 0),
+    connectionTimeoutMillis: integerSetting("DATABASE_CONNECTION_TIMEOUT_MS", 5000),
     ...(sslMode === "require" ? {
       ssl: {
         rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== "false"
       }
     } : {})
+  });
+  databaseClient.on("error", (error) => {
+    const code = typeof error?.code === "string" ? error.code : "unknown";
+    process.stderr.write("PostgreSQL idle connection error (" + code + ")\\n");
   });
 } else {
   throw new Error(
