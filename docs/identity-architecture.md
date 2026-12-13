@@ -76,7 +76,8 @@ The migration adds `users.email_verified_at` and an optional `memberships.custom
 1. **Schema foundation:** additive identity, challenge, invitation, session, role and rate-limit tables.
 2. **Authentication baseline (implemented):** registration intent, email verification, password login, session lookup, sign-out and the initial sign-in/registration UI.
 3. **Workspace context (implemented):** multi-membership lookup, active workspace switching and an audit record for each switch.
-4. **Remaining authentication:** passwordless request/verify, password reset, session management and security notifications.
+4. **Authentication lifecycle (implemented):** passwordless request/verify and password reset, including session revocation after reset.
+5. **Remaining identity:** invitation lifecycle, session management UI, security notifications and granular custom permission enforcement.
 5. **Invitation lifecycle:** owner/admin invitation creation, email delivery, acceptance and revocation.
 6. **Authorization and polish:** granular custom permissions, full account/workspace settings and expanded integration tests.
 7. **Compatibility transition:** retain Access fallback until the new path is verified in staging; then remove Access as a requirement for ordinary routes while keeping any infrastructure-only Access application separate.
@@ -94,7 +95,19 @@ The application will use a transactional email adapter. Production configuration
 The sender domain must have provider-required SPF/DKIM configuration. Do not enable email-based sign-in until provider delivery, bounce handling and rate limits have been verified in staging.
 
 
-## Implemented API surface\n\n| Method + path | Purpose |\n|---|---|\n| `POST /api/v1/auth/register` | Create a pending organization registration and send an email verification link. |\n| `POST /api/v1/auth/verify-email` | Consume a single-use verification link, create the owner membership and establish a session. |\n| `POST /api/v1/auth/login` | Verify an email/password credential and issue a server-side session cookie. |\n| `POST /api/v1/auth/logout` | Revoke the current session and clear the browser cookie. |\n| `GET /api/v1/workspaces` | List active memberships for the authenticated user. |\n| `POST /api/v1/workspaces/active` | Switch the session to an organization where the user has an active membership. |\n\nThe registration flow returns a service error until Resend and the canonical application origin are configured. It returns a generic accepted response for an already-registered email address. Existing Access-only users do not yet have a password-claim flow; keep Access compatibility enabled for those accounts until that flow is implemented. Authentication POSTs require an exact `Origin` match, and login/registration/verification attempts are rate-limited using hashed keys.\n
+## Implemented API surface\n\n| Method + path | Purpose |\n|---|---|\n| `POST /api/v1/auth/register` | Create a pending organization registration and send an email verification link. |\n| `POST /api/v1/auth/verify-email` | Consume a single-use verification link, create the owner membership and establish a session. |\n| `POST /api/v1/auth/login` | Verify an email/password credential and issue a server-side session cookie. |
+| `POST /api/v1/auth/passwordless/request` | Request a non-enumerating, short-lived sign-in link. |
+| `POST /api/v1/auth/passwordless/verify` | Consume a one-time sign-in challenge and issue a session. |
+| `POST /api/v1/auth/password-reset/request` | Request a non-enumerating password reset link. |
+| `POST /api/v1/auth/password-reset/verify` | Replace the password verifier and revoke existing sessions. |
+| `GET /api/v1/auth/invitations` | List invitations for the active workspace (owner/admin only). |
+| `POST /api/v1/auth/invitations` | Create and email a role-constrained workspace invitation. |
+| `POST /api/v1/auth/invitations/accept` | Accept an email-bound invitation and create or join the user account. |
+| `POST /api/v1/auth/invitations/revoke` | Revoke a pending workspace invitation (owner/admin only). |
+| `POST /api/v1/auth/passwordless/request` | Request a non-enumerating, short-lived sign-in link. |
+| `POST /api/v1/auth/passwordless/verify` | Consume a one-time sign-in challenge and issue a session. |
+| `POST /api/v1/auth/password-reset/request` | Request a non-enumerating password reset link. |
+| `POST /api/v1/auth/password-reset/verify` | Replace the password verifier and revoke existing sessions. |\n| `POST /api/v1/auth/logout` | Revoke the current session and clear the browser cookie. |\n| `GET /api/v1/workspaces` | List active memberships for the authenticated user. |\n| `POST /api/v1/workspaces/active` | Switch the session to an organization where the user has an active membership. |\n\nThe registration flow returns a service error until transactional email and the canonical application origin are configured. It returns a generic accepted response for an already-registered email address. Existing Access-only users do not yet have a password-claim flow; keep Access compatibility enabled for those accounts until that flow is implemented. Authentication POSTs require an exact `Origin` match, and login/registration/verification attempts are rate-limited using hashed keys.\n
 
 ## Cloudflare runtime gate
 

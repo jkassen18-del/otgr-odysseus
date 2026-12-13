@@ -8,12 +8,16 @@ Odysseus is designed as a customer-operated, multi-tenant service-management pro
 
 - Cloudflare Worker runtime for OTGR development and a portable Node.js container runtime for customer-managed hosting.
 - Existing Cloudflare Access JWT verification and membership-based sign-in (temporary compatibility path).
-- Tenant-scoped ticket reads and writes.
+- Tenant-scoped ticket reads, updates, assignments, comments and internal-note visibility.
 - D1 schema for organizations, users, memberships, customers, tickets, events and comments.
 - Email-verified organization registration, password sign-in, hashed server-side sessions and workspace switching, with Cloudflare Access retained as a compatibility path.
 - Additive identity schema for invitations, passwordless sign-in, password reset, custom roles and rate-limit state; those flows remain staged for subsequent implementation.
 - Ticket creation with validation, role checks and an audit event.
 - Separate OTGR staging and production Workers and D1 databases; customer installations own their runtime, database, domain and secrets.
+- Email-verified organization registration, password and passwordless sign-in, password recovery, secure sessions, workspace switching and organization invitations with revocation, with Cloudflare Access retained as a compatibility path.
+- Additive identity schema for invitations and custom roles; invitation lifecycle and custom permission enforcement remain staged for subsequent implementation.
+- Ticket creation and tenant-scoped detail views, status/priority changes, assignment, comments and internal notes, with audit events.
+- Separate staging and production Workers and D1 databases.
 - Pull-request build and test gates, post-merge build and test, automatic versioned GitHub releases, and manually reviewed environment deployments.
 - Security headers, prepared SQL statements, bounded request payloads and same-origin checks.
 
