@@ -49,6 +49,7 @@ test("authentication rate-limit state is keyed by a hash", () => {
   assert.match(migration, /CREATE TABLE auth_rate_limits/i);
   assert.match(migration, /key_hash TEXT PRIMARY KEY NOT NULL/i);
   assert.match(migration, /blocked_until TEXT/i);
+  assert.match(workspaceMigration, /idx_auth_rate_limits_updated_at/i);
 });
 
 test("workspace session migration stores active organization and audits switches", () => {
