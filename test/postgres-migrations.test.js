@@ -166,12 +166,13 @@ test("PostgreSQL migrations support fresh installs and upgrades on a real Postgr
       pool.query("INSERT INTO users (id, email, display_name) VALUES ('user-b', 'person@EXAMPLE.com', 'Duplicate')"),
       (error) => error.code === "23505"
     );
+    const counter = await pool.query("SELECT next_number FROM ticket_number_counters WHERE organization_id = 'org-a'");
+    assert.equal(Number(counter.rows[0].next_number), 8);
     await pool.query("INSERT INTO customers (id, organization_id, name) VALUES ('customer-a', 'org-a', 'Customer A')");
     await pool.query(
       "INSERT INTO tickets (id, organization_id, customer_id, ticket_number, title, created_by) VALUES ('ticket-customer-a', 'org-a', 'customer-a', 8, 'Ticket A', 'user-a')"
     );
-    const counter = await pool.query("SELECT next_number FROM ticket_number_counters WHERE organization_id = 'org-a'");
-    assert.equal(Number(counter.rows[0].next_number), 8);
+    await pool.query("UPDATE ticket_number_counters SET next_number = 9 WHERE organization_id = 'org-a'");
     await assert.rejects(
       pool.query(
         "INSERT INTO tickets (id, organization_id, customer_id, ticket_number, title, created_by) VALUES ('ticket-b', 'org-b', 'customer-a', 2, 'Cross-tenant', 'user-a')"
