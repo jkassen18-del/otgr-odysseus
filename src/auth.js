@@ -15,7 +15,13 @@ const encoder = new TextEncoder();
 const CHALLENGE_TTL_MS = 24 * 60 * 60 * 1000;
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT = 5;
-const DUMMY_VERIFIER = createPasswordVerifier("odysseus-dummy-password-verifier-not-a-real-account");
+// Fixed non-account verifier keeps unknown-email login checks at the same PBKDF2 cost without startup work.
+const DUMMY_VERIFIER = Object.freeze({
+  algorithm: "PBKDF2-SHA-256",
+  iterations: 310000,
+  salt: "AAECAwQFBgcICQoLDA0ODw",
+  hash: "drmjv_WR5eL9e2M1dUJ4rVo3SQcJuw5Fzj3zkMnIg4o"
+});
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -320,7 +326,7 @@ export async function handleAuthRequest(request, env) {
       iterations: account.password_iterations,
       salt: account.password_salt,
       hash: account.password_hash
-    } : await DUMMY_VERIFIER;
+    } : DUMMY_VERIFIER;
     const passwordMatches = await verifyPassword(body.password, verifier);
     if (!account || !account.email_verified_at || !passwordMatches) {
       return problem(401, "Invalid credentials", "The email address or password is incorrect.");
