@@ -2,7 +2,7 @@
 
 **Odysseus** is the ticketing and service-management product from **Off the Ground Running (OTGR)**. It is being built as a secure, multi-tenant workspace for teams to manage customer requests and service operations.
 
-The initial foundation uses Cloudflare Workers for the application/API and Cloudflare D1 for relational data. The interface follows a restrained, Linear/Vercel-inspired design direction: compact navigation, clear hierarchy, calm surfaces and fast workflows.
+The initial foundation uses Cloudflare Workers for the application/API and Cloudflare D1 for relational data. The interface combines Linear's operational density with Vercel's precise, high-contrast developer aesthetic. The adopted tokens, component rules and implementation constraints are documented in [Odysseus Interface System](docs/design-system.md).
 
 ## Current foundation
 
