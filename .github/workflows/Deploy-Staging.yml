@@ -92,8 +92,8 @@ jobs:
               {
                 echo "## Staging deployment successful"
                 echo "- Release: ${{ steps.release.outputs.tag }}"
-                echo "- Worker health endpoint: $SITE_URL
-                echo "- Staging application: ${{ steps.deploy.outputs.public_url }}""
+                echo "- Worker health endpoint: $SITE_URL"
+                echo "- Staging application: ${{ steps.deploy.outputs.public_url }}"
                 echo "- Health check: HTTP $status"
               } >> "$GITHUB_STEP_SUMMARY"
               exit 0
