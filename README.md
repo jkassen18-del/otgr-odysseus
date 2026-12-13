@@ -61,10 +61,12 @@ Required GitHub Actions secrets:
 - CLOUDFLARE_API_TOKEN
 - CLOUDFLARE_ACCOUNT_ID
 
-Required Worker variables in both environments:
+Worker configuration:
 
-- ACCESS_TEAM_DOMAIN
-- ACCESS_AUD
+- `APP_BASE_URL` is declared per environment in `wrangler.jsonc`.
+- `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are required only for the Cloudflare Access compatibility path.
+- `RESEND_API_KEY` must be configured as a Worker secret before public registration can send email.
+- `AUTH_EMAIL_FROM` must be configured as a verified sender identity.
 
 Never commit credentials or real customer data.
 
