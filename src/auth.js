@@ -164,14 +164,25 @@ export async function handleAuthRequest(request, env) {
   const url = new URL(request.url);
   if (!url.pathname.startsWith("/api/v1/auth/")) return null;
 
-  if (!["POST"].includes(request.method)) {
+  const invitationListRequest = url.pathname === "/api/v1/auth/invitations" && request.method === "GET";
+  if (request.method !== "POST" && !invitationListRequest) {
     return problem(405, "Method not allowed", "Use POST for this authentication action.", { allow: "POST" });
   }
-  if (!url.pathname.endsWith("/logout") && !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+  if (request.method === "POST" && !url.pathname.endsWith("/logout") && !request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     return problem(415, "Unsupported media type", "Send authentication data as application/json.");
   }
-  if (request.headers.get("Origin") !== url.origin) {
+  if (request.method === "POST" && request.headers.get("Origin") !== url.origin) {
     return problem(403, "Cross-origin request blocked", "Authentication requests must include the exact Odysseus origin.");
+  }
+  if (invitationListRequest) {
+    const member = await resolveSessionMember(request, env);
+    if (!member) return problem(401, "Unauthenticated", "Sign in before managing workspace invitations.");
+    if (!["owner", "admin"].includes(member.role)) return problem(403, "Insufficient permissions", "Only workspace owners and administrators can view invitations.");
+    const invitations = await env.DB.prepare(
+      "SELECT id, email, role, created_at, expires_at, accepted_at, revoked_at " +
+      "FROM organization_invitations WHERE organization_id = ? ORDER BY created_at DESC LIMIT 200"
+    ).bind(member.organization_id).all();
+    return json({ data: invitations.results || [] });
   }
 
   if (url.pathname === "/api/v1/auth/logout") {
@@ -337,6 +348,150 @@ export async function handleAuthRequest(request, env) {
     if (!membership) return problem(403, "Workspace access required", "This account has no active workspace membership.");
     const session = await createSession(env, account.user_id, membership.organization_id);
     return json({ authenticated: true }, 200, { "set-cookie": session.cookie });
+  }
+
+
+  if (url.pathname === "/api/v1/auth/invitations") {
+    const member = await resolveSessionMember(request, env);
+    if (!member) return problem(401, "Unauthenticated", "Sign in before managing workspace invitations.");
+    if (!["owner", "admin"].includes(member.role)) return problem(403, "Insufficient permissions", "Only workspace owners and administrators can invite members.");
+    const email = normalizeEmail(body.email);
+    const role = body.role;
+    if (!email || !["admin", "agent", "viewer"].includes(role)) {
+      return problem(400, "Invalid invitation", "Provide a valid email address and a permitted workspace role.");
+    }
+    const existingMembership = await env.DB.prepare(
+      "SELECT m.id FROM memberships m JOIN users u ON u.id = m.user_id " +
+      "WHERE m.organization_id = ? AND u.email = ? COLLATE NOCASE AND m.status = 'active' LIMIT 1"
+    ).bind(member.organization_id, email).first();
+    if (existingMembership) return problem(409, "Already a member", "This person already has an active workspace membership.");
+
+    const invitationId = crypto.randomUUID();
+    const token = createOpaqueToken();
+    const tokenHash = await hashOpaqueToken(token);
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    try {
+      await env.DB.prepare(
+        "INSERT INTO organization_invitations (id, organization_id, email, role, invited_by, token_hash, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).bind(invitationId, member.organization_id, email, role, member.user_id, tokenHash, expiresAt).run();
+    } catch (error) {
+      if (String(error?.message || "").includes("UNIQUE")) return problem(409, "Invitation already exists", "A pending invitation already exists for this email address.");
+      throw error;
+    }
+    try {
+      await sendAuthEmail(env, request, {
+        email,
+        subject: "You're invited to " + member.organization_name + " on Odysseus",
+        heading: "Join " + member.organization_name,
+        message: "You have been invited to join this Odysseus workspace as a " + role + ".",
+        actionLabel: "Accept invitation",
+        challengeId: invitationId,
+        token,
+        action: "invitation",
+        expiresInText: "7 days"
+      });
+    } catch {
+      await env.DB.prepare("DELETE FROM organization_invitations WHERE id = ? AND accepted_at IS NULL").bind(invitationId).run();
+      return problem(503, "Invitation email unavailable", "Odysseus could not send the invitation. Check email configuration and retry.");
+    }
+    await env.DB.prepare(
+      "INSERT INTO invitation_audit_events (id, organization_id, invitation_id, actor_user_id, event_type) VALUES (?, ?, ?, ?, 'created')"
+    ).bind(crypto.randomUUID(), member.organization_id, invitationId, member.user_id).run();
+    return json({ id: invitationId, email, role, expires_at: expiresAt }, 201);
+  }
+
+  if (url.pathname === "/api/v1/auth/invitations/revoke") {
+    const member = await resolveSessionMember(request, env);
+    if (!member) return problem(401, "Unauthenticated", "Sign in before managing workspace invitations.");
+    if (!["owner", "admin"].includes(member.role)) return problem(403, "Insufficient permissions", "Only workspace owners and administrators can revoke invitations.");
+    if (!validString(body.invitation_id, 36, 36)) return problem(400, "Invalid invitation", "Provide a valid invitation identifier.");
+    const invitation = await env.DB.prepare(
+      "SELECT id, accepted_at, revoked_at FROM organization_invitations WHERE id = ? AND organization_id = ? LIMIT 1"
+    ).bind(body.invitation_id, member.organization_id).first();
+    if (!invitation) return problem(404, "Invitation not found", "This invitation does not exist in the active workspace.");
+    if (invitation.accepted_at) return problem(409, "Invitation already accepted", "An accepted invitation cannot be revoked.");
+    if (invitation.revoked_at) return problem(409, "Invitation already revoked", "This invitation has already been revoked.");
+    const now = new Date().toISOString();
+    const result = await env.DB.prepare(
+      "UPDATE organization_invitations SET revoked_at = ? WHERE id = ? AND organization_id = ? AND accepted_at IS NULL AND revoked_at IS NULL"
+    ).bind(now, body.invitation_id, member.organization_id).run();
+    if (!result.meta?.changes) return problem(409, "Invitation changed", "Refresh the invitation list and try again.");
+    await env.DB.prepare(
+      "INSERT INTO invitation_audit_events (id, organization_id, invitation_id, actor_user_id, event_type, created_at) VALUES (?, ?, ?, ?, 'revoked', ?)"
+    ).bind(crypto.randomUUID(), member.organization_id, body.invitation_id, member.user_id, now).run();
+    return json({ revoked: true, invitation_id: body.invitation_id });
+  }
+
+  if (url.pathname === "/api/v1/auth/invitations/accept") {
+    if (!validString(body.invitation_id, 36, 36) || !validString(body.token, 20, 256)) {
+      return problem(400, "Invalid invitation", "The invitation link is incomplete or invalid.");
+    }
+    const tokenHash = await hashOpaqueToken(body.token);
+    const invitation = await env.DB.prepare(
+      "SELECT i.id, i.organization_id, i.email, i.role, i.token_hash, i.expires_at, i.accepted_at, i.revoked_at, o.name AS organization_name " +
+      "FROM organization_invitations i JOIN organizations o ON o.id = i.organization_id WHERE i.id = ? LIMIT 1"
+    ).bind(body.invitation_id).first();
+    if (!invitation || invitation.accepted_at || invitation.revoked_at || Date.parse(invitation.expires_at) <= Date.now() ||
+        !constantTimeStringEqual(tokenHash, invitation.token_hash)) {
+      return problem(400, "Invitation expired", "This invitation is invalid, revoked or expired. Ask the workspace administrator for a new invitation.");
+    }
+    if (await consumeRateLimit(env, "invitation-accept", invitation.email, request, 10)) {
+      return problem(429, "Too many attempts", "Wait before trying to accept this invitation again.", { "retry-after": "900" });
+    }
+    const existingUser = await env.DB.prepare(
+      "SELECT id, display_name, email_verified_at FROM users WHERE email = ? COLLATE NOCASE LIMIT 1"
+    ).bind(invitation.email).first();
+    if (existingUser && !existingUser.email_verified_at) {
+      return problem(409, "Email verification required", "This email already has an unverified account. Verify that account before accepting the invitation.");
+    }
+    const existingCredential = existingUser ? await env.DB.prepare(
+      "SELECT user_id FROM auth_credentials WHERE user_id = ? LIMIT 1"
+    ).bind(existingUser.id).first() : null;
+    const needsCredential = !existingCredential;
+    if (needsCredential && (typeof body.password !== "string" || body.password.length < 12 || body.password.length > 256 ||
+        !validString(body.display_name, 1, 160) && !existingUser)) {
+      return problem(400, "Account details required", "For a new account, provide your name and a password between 12 and 256 characters.");
+    }
+    const alreadyMember = existingUser ? await env.DB.prepare(
+      "SELECT id FROM memberships WHERE organization_id = ? AND user_id = ? AND status = 'active' LIMIT 1"
+    ).bind(invitation.organization_id, existingUser.id).first() : null;
+    if (alreadyMember) return problem(409, "Already a member", "This account already belongs to the invited workspace.");
+
+    const userId = existingUser?.id || crypto.randomUUID();
+    const displayName = existingUser?.display_name || body.display_name.trim();
+    const verifier = needsCredential ? await createPasswordVerifier(body.password) : null;
+    const marker = new Date().toISOString() + ":" + crypto.randomUUID();
+    const now = new Date().toISOString();
+    const sessionId = crypto.randomUUID();
+    const sessionToken = createOpaqueToken();
+    const sessionHash = await hashOpaqueToken(sessionToken);
+    const sessionExpires = new Date(Date.now() + identityConstants.sessionMaxAgeSeconds * 1000).toISOString();
+    let results;
+    try {
+      results = await env.DB.batch([
+        env.DB.prepare("UPDATE organization_invitations SET accepted_at = ? WHERE id = ? AND token_hash = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?")
+          .bind(marker, invitation.id, tokenHash, now),
+        env.DB.prepare("INSERT INTO users (id, email, display_name, email_verified_at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM organization_invitations WHERE id = ? AND accepted_at = ?) AND NOT EXISTS (SELECT 1 FROM users WHERE email = ? COLLATE NOCASE)")
+          .bind(userId, invitation.email, displayName, now, invitation.id, marker, invitation.email),
+        env.DB.prepare("INSERT INTO auth_credentials (user_id, password_hash, password_salt, password_iterations) SELECT ?, ?, ?, ? WHERE ? = 1 AND EXISTS (SELECT 1 FROM users WHERE id = ?) AND EXISTS (SELECT 1 FROM organization_invitations WHERE id = ? AND accepted_at = ?) AND NOT EXISTS (SELECT 1 FROM auth_credentials WHERE user_id = ?)")
+          .bind(userId, verifier?.hash || "", verifier?.salt || "", verifier?.iterations || 310000, needsCredential ? 1 : 0, userId, invitation.id, marker, userId),
+        env.DB.prepare("INSERT INTO memberships (id, organization_id, user_id, role, status) SELECT ?, ?, ?, role, 'active' FROM organization_invitations WHERE id = ? AND accepted_at = ? AND NOT EXISTS (SELECT 1 FROM memberships WHERE organization_id = ? AND user_id = ?)")
+          .bind(crypto.randomUUID(), invitation.organization_id, userId, invitation.id, marker, invitation.organization_id, userId),
+        env.DB.prepare("INSERT INTO auth_sessions (id, user_id, token_hash, active_organization_id, expires_at) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM memberships WHERE organization_id = ? AND user_id = ? AND status = 'active') AND EXISTS (SELECT 1 FROM organization_invitations WHERE id = ? AND accepted_at = ?)")
+          .bind(sessionId, userId, sessionHash, invitation.organization_id, sessionExpires, invitation.organization_id, userId, invitation.id, marker),
+        env.DB.prepare("INSERT INTO invitation_audit_events (id, organization_id, invitation_id, actor_user_id, event_type, created_at) SELECT ?, ?, ?, ?, 'accepted', ? WHERE EXISTS (SELECT 1 FROM organization_invitations WHERE id = ? AND accepted_at = ?)")
+          .bind(crypto.randomUUID(), invitation.organization_id, invitation.id, userId, now, invitation.id, marker)
+      ]);
+    } catch {
+      return problem(409, "Invitation could not be accepted", "The invitation or account changed while it was being accepted. Refresh and try again.");
+    }
+    if (!results?.[0]?.meta?.changes || !results?.[3]?.meta?.changes || !results?.[4]?.meta?.changes) {
+      return problem(400, "Invitation could not be accepted", "This invitation has already been used or is no longer valid.");
+    }
+    return json({ accepted: true, organization: { id: invitation.organization_id, name: invitation.organization_name } }, 200, {
+      "set-cookie": sessionCookie(sessionToken)
+    });
   }
 
   return problem(404, "Not found", "The requested authentication route does not exist.");
