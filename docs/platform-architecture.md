@@ -27,7 +27,7 @@ The existing Worker entry point and D1 binding remain supported. This is the OTG
 
 The Node HTTP adapter wraps the existing Fetch-standard application handler. The container can run on Azure Container Apps, Azure App Service (container), AWS ECS/Fargate, AWS App Runner, Kubernetes, or a customer's own VM/container platform.
 
-The Node runtime supports the existing libSQL path and PostgreSQL pool selection through `DATABASE_PROVIDER=postgres`. A separate PostgreSQL schema migration set and transactional runner are now implemented and exercised against PostgreSQL 16 and 18 in CI. PostgreSQL is still not end-to-end supported because application queries retain SQLite-specific syntax; keep PostgreSQL deployments disabled until OFF-19 completes query portability and the full real-engine application suite.
+The Node runtime supports the existing libSQL path and PostgreSQL pool selection through `DATABASE_PROVIDER=postgres`. The separate PostgreSQL schema migration set and transactional runner pass PostgreSQL 16 and 18 CI tests. OFF-19 is now porting the shared application queries and adding real-engine workflow coverage on a branch stacked on the OFF-18 migration PR. PostgreSQL remains unavailable as a production target until both phases are independently reviewed and merged.
 
 ## Database provider boundary
 
@@ -41,7 +41,7 @@ The PostgreSQL adapter/runtime wiring is an implementation foundation only. The 
 
 The application currently consumes the D1-compatible query contract: `prepare()`, bound statements, `first()`, `all()`, `run()` and `batch()`. The registry makes provider selection explicit and prevents an unknown provider from silently falling back to another database.
 
-This is not yet a dialect-neutral repository layer. Existing SQL and migrations use SQLite features, including `?` placeholders, `PRAGMA`, `strftime`, SQLite constraints and SQLite conflict handling. A PostgreSQL implementation must not be added by simply pointing the existing adapter at a PostgreSQL URL.
+This is not yet a dialect-neutral repository layer. The shared application contract uses `?` placeholders; PostgreSQL converts these safely in its adapter. Application-level SQLite assumptions include `COLLATE NOCASE` and integer-style boolean comparisons/bindings. The D1/libSQL migration history remains SQLite-specific, while PostgreSQL has a separate native history. A PostgreSQL implementation must not be added by simply pointing the existing adapter at a PostgreSQL URL.
 
 ### PostgreSQL requirements before support can be claimed
 
@@ -106,11 +106,12 @@ The existing `migrations/` set remains SQLite/D1-oriented and the Node migration
 | Node.js HTTP runtime adapter | Implemented |
 | Database provider registry (D1, libSQL, PostgreSQL adapter foundation) | Implemented |
 | Node.js libSQL/D1-compatible adapter | Implemented |
-| Node.js PostgreSQL pool adapter and configuration | Implemented — query/migration compatibility pending |
+| Node.js PostgreSQL pool adapter and configuration | Implemented — application compatibility in progress |
 | Container image definition | Implemented |
 | libSQL migration runner | Implemented |
 | PostgreSQL dialect-specific schema migrations and migration runner | Implemented — real PostgreSQL 16/18 CI tests |
-| PostgreSQL full application query compatibility and tenant workflow suite | Not implemented — OFF-19 |
+| PostgreSQL application query portability, boolean/aggregate semantics and atomic ticket numbering | In progress — OFF-19 stacked on OFF-18 |
+| PostgreSQL real-engine auth, workspace, invitation, ticket, reporting and runtime tests | In progress — OFF-19 stacked on OFF-18 |
 | Customer-selectable email providers / SMTP | Not implemented |
 | Customer-configured OIDC / Entra ID / Cognito | Not implemented |
 | S3-compatible / Azure Blob storage adapters | Not implemented |

@@ -111,3 +111,23 @@ test("PostgreSQL adapter validates the pool and closes it gracefully", async () 
   await createPostgresDatabase(pool).close();
   assert.equal(closed, true);
 });
+
+test("PostgreSQL adapter converts safe bigint aggregates to JSON numbers without losing large values", async () => {
+  const pool = {
+    async query() {
+      return {
+        rows: [{ total: "9001", oversized: "9007199254740993" }],
+        rowCount: 1,
+        fields: [
+          { name: "total", dataTypeID: 20 },
+          { name: "oversized", dataTypeID: 20 }
+        ]
+      };
+    },
+    async connect() { throw new Error("connect not expected"); }
+  };
+  const db = createPostgresDatabase(pool);
+  const row = await db.prepare("SELECT COUNT(*) AS total").first();
+  assert.equal(row.total, 9001);
+  assert.equal(row.oversized, "9007199254740993");
+});

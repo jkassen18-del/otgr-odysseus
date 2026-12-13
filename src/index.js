@@ -350,7 +350,7 @@ async function requireMember(request, env) {
   try { identity = await verifyAccessJwt(token, env); }
   catch { return { response: problem(401, "Unauthenticated", "Your Access session is invalid or expired. Sign in again.") }; }
   const member = await env.DB.prepare(
-    "SELECT u.id AS user_id, u.email, u.display_name, o.id AS organization_id, o.name AS organization_name, m.role FROM users u JOIN memberships m ON m.user_id = u.id AND m.status = 'active' JOIN organizations o ON o.id = m.organization_id WHERE u.email = ? COLLATE NOCASE ORDER BY m.created_at ASC LIMIT 1"
+    "SELECT u.id AS user_id, u.email, u.display_name, o.id AS organization_id, o.name AS organization_name, m.role FROM users u JOIN memberships m ON m.user_id = u.id AND m.status = 'active' JOIN organizations o ON o.id = m.organization_id WHERE lower(u.email) = lower(?) ORDER BY m.created_at ASC LIMIT 1"
   ).bind(identity.email).first();
   if (!member) return { response: problem(403, "Workspace access required", "Your identity is authenticated but has no active Odysseus workspace membership.") };
   return { member };
@@ -377,7 +377,7 @@ async function api(request, env, member) {
   }
   if (url.pathname === "/api/v1/workspaces" && request.method === "GET") {
     const result = await env.DB.prepare(
-      "SELECT o.id, o.name, o.slug, m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id WHERE m.user_id = ? AND m.status = 'active' ORDER BY o.name COLLATE NOCASE ASC"
+      "SELECT o.id, o.name, o.slug, m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id WHERE m.user_id = ? AND m.status = 'active' ORDER BY lower(o.name) ASC"
     ).bind(member.user_id).all();
     return json({ data: result.results || [], active_organization_id: member.organization_id, can_switch_workspaces: Boolean(member.session_id) });
   }
@@ -411,7 +411,7 @@ async function api(request, env, member) {
     const result = await env.DB.prepare(
       "SELECT c.id, c.name, c.email, c.external_reference, c.created_at, COUNT(t.id) AS ticket_count " +
       "FROM customers c LEFT JOIN tickets t ON t.customer_id = c.id AND t.organization_id = c.organization_id " +
-      "WHERE c.organization_id = ? GROUP BY c.id ORDER BY c.name COLLATE NOCASE ASC LIMIT 500"
+      "WHERE c.organization_id = ? GROUP BY c.id ORDER BY lower(c.name) ASC LIMIT 500"
     ).bind(member.organization_id).all();
     return json({ data: result.results || [] });
   }
@@ -448,7 +448,7 @@ async function api(request, env, member) {
     const result = await env.DB.prepare(
       "SELECT u.id, u.display_name, u.email, m.role FROM memberships m " +
       "JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? AND m.status = 'active' " +
-      "ORDER BY u.display_name COLLATE NOCASE ASC LIMIT 200"
+      "ORDER BY lower(u.display_name) ASC LIMIT 200"
     ).bind(member.organization_id).all();
     return json({ data: result.results || [] });
   }
@@ -469,7 +469,7 @@ async function api(request, env, member) {
       "WHERE t.id = ? AND t.organization_id = ? LIMIT 1"
     ).bind(ticketId, member.organization_id).first();
     if (!ticket) return problem(404, "Ticket not found", "This ticket does not exist in the active workspace.");
-    const canSeeInternal = member.role !== "viewer" ? 1 : 0;
+    const canSeeInternal = member.role !== "viewer";
     const [events, comments] = await Promise.all([
       env.DB.prepare(
         "SELECT id, actor_user_id, event_type, event_data, created_at FROM ticket_events " +
@@ -479,7 +479,7 @@ async function api(request, env, member) {
         "SELECT c.id, c.body, c.is_internal, c.created_at, u.display_name AS author_name " +
         "FROM ticket_comments c JOIN users u ON u.id = c.author_user_id " +
         "JOIN memberships author_membership ON author_membership.user_id = u.id AND author_membership.organization_id = c.organization_id " +
-        "WHERE c.ticket_id = ? AND c.organization_id = ? AND (? = 1 OR c.is_internal = 0) " +
+        "WHERE c.ticket_id = ? AND c.organization_id = ? AND (? = TRUE OR c.is_internal = FALSE) " +
         "ORDER BY c.created_at ASC LIMIT 200"
       ).bind(ticketId, member.organization_id, canSeeInternal).all()
     ]);
@@ -576,7 +576,7 @@ async function api(request, env, member) {
       env.DB.prepare("UPDATE tickets SET updated_at = ? WHERE id = ? AND organization_id = ?")
         .bind(now, ticketId, member.organization_id),
       env.DB.prepare("INSERT INTO ticket_comments (id, organization_id, ticket_id, author_user_id, body, is_internal, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .bind(commentId, member.organization_id, ticketId, member.user_id, body, isInternal ? 1 : 0, now),
+        .bind(commentId, member.organization_id, ticketId, member.user_id, body, isInternal, now),
       env.DB.prepare("INSERT INTO ticket_events (id, organization_id, ticket_id, actor_user_id, event_type, event_data, created_at) VALUES (?, ?, ?, ?, 'ticket.comment_added', ?, ?)")
         .bind(eventId, member.organization_id, ticketId, member.user_id, JSON.stringify({ comment_id: commentId, is_internal: isInternal }), now)
     ]);
@@ -608,8 +608,12 @@ async function api(request, env, member) {
     if (member.role === "viewer") return problem(403, "Insufficient permissions", "Workspace viewers cannot create tickets.");
     const id = crypto.randomUUID(); const eventId = crypto.randomUUID(); const now = new Date().toISOString();
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO tickets (id, organization_id, ticket_number, title, description, priority, created_by, created_at, updated_at) VALUES (?, ?, (SELECT COALESCE(MAX(ticket_number), 0) + 1 FROM tickets WHERE organization_id = ?), ?, ?, ?, ?, ?, ?)").bind(id, member.organization_id, member.organization_id, validated.value.title, validated.value.description, validated.value.priority, member.user_id, now, now),
-      env.DB.prepare("INSERT INTO ticket_events (id, organization_id, ticket_id, actor_user_id, event_type, event_data, created_at) VALUES (?, ?, ?, ?, 'ticket.created', ?, ?)").bind(eventId, member.organization_id, id, member.user_id, JSON.stringify({ priority: validated.value.priority }), now)
+      env.DB.prepare("INSERT INTO ticket_number_counters (organization_id, next_number) VALUES (?, 2) ON CONFLICT (organization_id) DO UPDATE SET next_number = ticket_number_counters.next_number + 1")
+        .bind(member.organization_id),
+      env.DB.prepare("INSERT INTO tickets (id, organization_id, ticket_number, title, description, priority, created_by, created_at, updated_at) VALUES (?, ?, (SELECT next_number - 1 FROM ticket_number_counters WHERE organization_id = ?), ?, ?, ?, ?, ?, ?)")
+        .bind(id, member.organization_id, member.organization_id, validated.value.title, validated.value.description, validated.value.priority, member.user_id, now, now),
+      env.DB.prepare("INSERT INTO ticket_events (id, organization_id, ticket_id, actor_user_id, event_type, event_data, created_at) VALUES (?, ?, ?, ?, 'ticket.created', ?, ?)")
+        .bind(eventId, member.organization_id, id, member.user_id, JSON.stringify({ priority: validated.value.priority }), now)
     ]);
     const created = await env.DB.prepare("SELECT ticket_number FROM tickets WHERE id = ? AND organization_id = ?").bind(id, member.organization_id).first();
     return json({ id, ticket_number: created.ticket_number }, 201);

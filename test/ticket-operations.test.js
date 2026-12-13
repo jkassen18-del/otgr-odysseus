@@ -129,7 +129,7 @@ test("ticket comments are tenant-scoped and internal notes are explicitly marked
   assert.equal(batch.length, 3);
   assert.match(batch[0].sql, /UPDATE tickets SET updated_at/);
   assert.match(batch[1].sql, /INSERT INTO ticket_comments/);
-  assert.equal(batch[1].args[5], 1);
+  assert.equal(batch[1].args[5], true);
   assert.match(batch[2].sql, /ticket.comment_added/);
 });
 
@@ -156,10 +156,33 @@ test("workspace viewers receive only public ticket comments", async () => {
     }
   });
   assert.equal(response.status, 200);
-  assert.equal(commentArgs[2], 0);
+  assert.equal(commentArgs[2], false);
 });
 
 test("workspace viewers cannot enumerate assignment targets", async () => {
   const { response } = await authenticatedRequest("/api/v1/assignees", "GET", undefined, "viewer");
   assert.equal(response.status, 403);
+});
+
+test("ticket creation allocates a workspace ticket number atomically before inserting the ticket", async () => {
+  let batch;
+  const { response } = await authenticatedRequest("/api/v1/tickets", "POST", {
+    title: "Printer offline", description: "Floor 2", priority: "high"
+  }, "agent", {
+    batch(statements) {
+      batch = statements;
+      return statements.map(() => ({ meta: { changes: 1 } }));
+    },
+    first(sql) {
+      if (sql.includes("SELECT ticket_number FROM tickets")) return { ticket_number: 1 };
+      return null;
+    }
+  });
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).ticket_number, 1);
+  assert.equal(batch.length, 3);
+  assert.match(batch[0].sql, /INSERT INTO ticket_number_counters/);
+  assert.match(batch[0].sql, /ON CONFLICT/);
+  assert.match(batch[1].sql, /SELECT next_number - 1 FROM ticket_number_counters/);
+  assert.match(batch[2].sql, /ticket.created/);
 });
