@@ -616,11 +616,11 @@ async function api(request, env, member) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/healthz") return secure(json({ status: "ok", service: "odysseus" }));
+    if (url.pathname !== "/" && !url.pathname.startsWith("/api/")) return secure(problem(404, "Not found", "The requested resource does not exist."));
     if (!env.DATABASE_PROVIDER) {
       env = { ...env, DB: createDatabaseProvider({ provider: "d1", binding: env.DB }) };
     }
-    if (url.pathname === "/healthz") return secure(json({ status: "ok", service: "odysseus" }));
-    if (url.pathname !== "/" && !url.pathname.startsWith("/api/")) return secure(problem(404, "Not found", "The requested resource does not exist."));
     try {
       const authResponse = await handleAuthRequest(request, env);
       if (authResponse) return secure(authResponse);
