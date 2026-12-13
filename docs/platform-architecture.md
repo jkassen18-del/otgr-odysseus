@@ -45,7 +45,7 @@ This is not yet a dialect-neutral repository layer. Existing SQL and migrations 
 
 ### PostgreSQL requirements before support can be claimed
 
-1. Define and test PostgreSQL-specific query execution and transaction semantics.
+1. Keep PostgreSQL-specific query execution and transaction semantics covered by unit and real-engine tests.
 2. Convert placeholders and result handling safely, without fragile global SQL replacement.
 3. Add a PostgreSQL migration set or a deliberate dialect-aware migration system.
 4. Cover differences in timestamps, booleans, JSON, collations, partial indexes, conflict handling and generated identifiers.
@@ -63,7 +63,7 @@ For the Node runtime:
 - `DATABASE_URL` — libSQL URL or PostgreSQL connection URI, according to the selected provider.
 - `DATABASE_AUTH_TOKEN` — optional libSQL authentication token.
 - PostgreSQL pool settings: `DATABASE_POOL_MAX`, `DATABASE_IDLE_TIMEOUT_MS`, `DATABASE_CONNECTION_TIMEOUT_MS`.
-- PostgreSQL TLS: `DATABASE_SSL=disable|require` (default `disable`); when requiring TLS, certificate validation remains enabled unless explicitly set otherwise with `DATABASE_SSL_REJECT_UNAUTHORIZED=false`. Do not disable certificate validation in production.
+- PostgreSQL TLS: `DATABASE_SSL=disable|require` (default `require` for PostgreSQL); when requiring TLS, certificate validation remains enabled unless explicitly set otherwise with `DATABASE_SSL_REJECT_UNAUTHORIZED=false`. Do not disable certificate validation in production.
 - `APP_BASE_URL` — canonical externally visible HTTPS origin.
 - `PORT` — optional HTTP listen port; defaults to 3000.
 
