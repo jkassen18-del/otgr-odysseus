@@ -114,5 +114,5 @@ jobs:
             echo "- **Requested by:** $GITHUB_ACTOR"
             echo
             echo "### Deployment comment"
-            printf '%s\\n' "$DEPLOYMENT_COMMENT"
+            printf '%s\n' "$DEPLOYMENT_COMMENT"
           } >> "$GITHUB_STEP_SUMMARY"
