@@ -1,3 +1,6 @@
+import { handleAuthRequest, resolveSessionMember } from "./auth.js";
+import { AUTH_HTML } from "./auth-ui.js";
+
 const ACCESS_HEADER = "cf-access-jwt-assertion";
 const MAX_BODY_BYTES = 16 * 1024;
 const VALID_PRIORITIES = new Set(["low", "normal", "high", "urgent"]);
@@ -199,6 +202,8 @@ export async function verifyAccessJwt(token, env, now = Math.floor(Date.now() / 
 }
 
 async function requireMember(request, env) {
+  const sessionMember = await resolveSessionMember(request, env);
+  if (sessionMember) return { member: sessionMember };
   const token = request.headers.get(ACCESS_HEADER);
   if (!token) return { response: problem(401, "Unauthenticated", "Sign in through your organization's Cloudflare Access policy.") };
   let identity;
@@ -226,6 +231,36 @@ async function api(request, env, member) {
   const url = new URL(request.url);
   if (url.pathname === "/api/v1/session" && request.method === "GET") {
     return json({ user: { id: member.user_id, email: member.email, display_name: member.display_name }, organization: { id: member.organization_id, name: member.organization_name }, role: member.role });
+  }
+  if (url.pathname === "/api/v1/workspaces" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      "SELECT o.id, o.name, o.slug, m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id WHERE m.user_id = ? AND m.status = 'active' ORDER BY o.name COLLATE NOCASE ASC"
+    ).bind(member.user_id).all();
+    return json({ data: result.results || [], active_organization_id: member.organization_id });
+  }
+  if (url.pathname === "/api/v1/workspaces/active" && request.method === "POST") {
+    if (!isSameOrigin(request)) return problem(403, "Cross-origin request blocked", "Requests must originate from this Odysseus workspace.");
+    if (!member.session_id) return problem(400, "Session required", "Workspace switching requires an Odysseus session. Sign in again.");
+    if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return problem(415, "Unsupported media type", "Send workspace selection as application/json.");
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return problem(413, "Payload too large", "Workspace selection is too large.");
+    let payload;
+    try { payload = JSON.parse(raw); } catch { return problem(400, "Invalid JSON", "The request body must contain valid JSON."); }
+    const organizationId = typeof payload?.organization_id === "string" ? payload.organization_id : "";
+    if (!organizationId || organizationId.length > 64) return problem(400, "Invalid workspace", "Choose a valid workspace.");
+    const membership = await env.DB.prepare(
+      "SELECT o.id, o.name FROM memberships m JOIN organizations o ON o.id = m.organization_id WHERE m.user_id = ? AND m.organization_id = ? AND m.status = 'active' LIMIT 1"
+    ).bind(member.user_id, organizationId).first();
+    if (!membership) return problem(404, "Workspace not found", "You do not have access to that workspace.");
+    const now = new Date().toISOString();
+    const results = await env.DB.batch([
+      env.DB.prepare("UPDATE auth_sessions SET active_organization_id = ?, last_seen_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?")
+        .bind(organizationId, now, member.session_id, member.user_id, now),
+      env.DB.prepare("INSERT INTO workspace_switch_events (id, session_id, user_id, from_organization_id, to_organization_id, created_at) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM auth_sessions WHERE id = ? AND user_id = ? AND active_organization_id = ? AND revoked_at IS NULL)")
+        .bind(crypto.randomUUID(), member.session_id, member.user_id, member.organization_id, organizationId, now, member.session_id, member.user_id, organizationId)
+    ]);
+    if (!results?.[0]?.meta?.changes) return problem(401, "Session expired", "Sign in again before changing workspaces.");
+    return json({ active_organization_id: membership.id, organization: membership });
   }
   if (url.pathname === "/api/v1/tickets" && request.method === "GET") {
     const parsed = Number(url.searchParams.get("limit") || 25);
@@ -267,8 +302,15 @@ export default {
     if (url.pathname === "/healthz") return secure(json({ status: "ok", service: "odysseus" }));
     if (url.pathname !== "/" && !url.pathname.startsWith("/api/")) return secure(problem(404, "Not found", "The requested resource does not exist."));
     try {
+      const authResponse = await handleAuthRequest(request, env);
+      if (authResponse) return secure(authResponse);
       const auth = await requireMember(request, env);
-      if (auth.response) return secure(auth.response);
+      if (auth.response) {
+        if (url.pathname === "/" && request.method === "GET" && auth.response.status === 401) {
+          return secure(new Response(AUTH_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }));
+        }
+        return secure(auth.response);
+      }
       let response;
       if (url.pathname.startsWith("/api/")) response = await api(request, env, auth.member);
       else if (request.method === "GET") response = new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
