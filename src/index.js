@@ -608,8 +608,12 @@ async function api(request, env, member) {
     if (member.role === "viewer") return problem(403, "Insufficient permissions", "Workspace viewers cannot create tickets.");
     const id = crypto.randomUUID(); const eventId = crypto.randomUUID(); const now = new Date().toISOString();
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO tickets (id, organization_id, ticket_number, title, description, priority, created_by, created_at, updated_at) VALUES (?, ?, (SELECT COALESCE(MAX(ticket_number), 0) + 1 FROM tickets WHERE organization_id = ?), ?, ?, ?, ?, ?, ?)").bind(id, member.organization_id, member.organization_id, validated.value.title, validated.value.description, validated.value.priority, member.user_id, now, now),
-      env.DB.prepare("INSERT INTO ticket_events (id, organization_id, ticket_id, actor_user_id, event_type, event_data, created_at) VALUES (?, ?, ?, ?, 'ticket.created', ?, ?)").bind(eventId, member.organization_id, id, member.user_id, JSON.stringify({ priority: validated.value.priority }), now)
+      env.DB.prepare("INSERT INTO ticket_number_counters (organization_id, next_number) VALUES (?, 2) ON CONFLICT (organization_id) DO UPDATE SET next_number = ticket_number_counters.next_number + 1")
+        .bind(member.organization_id),
+      env.DB.prepare("INSERT INTO tickets (id, organization_id, ticket_number, title, description, priority, created_by, created_at, updated_at) VALUES (?, ?, (SELECT next_number - 1 FROM ticket_number_counters WHERE organization_id = ?), ?, ?, ?, ?, ?, ?)")
+        .bind(id, member.organization_id, member.organization_id, validated.value.title, validated.value.description, validated.value.priority, member.user_id, now, now),
+      env.DB.prepare("INSERT INTO ticket_events (id, organization_id, ticket_id, actor_user_id, event_type, event_data, created_at) VALUES (?, ?, ?, ?, 'ticket.created', ?, ?)")
+        .bind(eventId, member.organization_id, id, member.user_id, JSON.stringify({ priority: validated.value.priority }), now)
     ]);
     const created = await env.DB.prepare("SELECT ticket_number FROM tickets WHERE id = ? AND organization_id = ?").bind(id, member.organization_id).first();
     return json({ id, ticket_number: created.ticket_number }, 201);
