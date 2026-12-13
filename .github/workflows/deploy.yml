@@ -19,27 +19,22 @@ on:
 
 permissions:
   contents: read
-  deployments: write
 
 concurrency:
   group: odysseus-deploy-${{ inputs.environment }}
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy to ${{ inputs.environment }}
+  resolve:
+    name: Resolve release
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment:
-      name: ${{ inputs.environment }}
-      url: ${{ inputs.environment == 'production' && 'https://odysseus.offthegroundrunning.co.za' || 'https://staging-odysseus.offthegroundrunning.co.za' }}
-    env:
-      TARGET_ENVIRONMENT: ${{ inputs.environment }}
-      DEPLOYMENT_COMMENT: ${{ inputs.comment }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
     steps:
-      - name: Resolve latest successful release
+      - name: Resolve latest published release
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -51,12 +46,41 @@ jobs:
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "Deploying release $tag"
+          {
+            echo "## Deployment request"
+            echo
+            echo "- **Environment:** ${{ inputs.environment }}"
+            echo "- **Release awaiting approval:** $tag"
+            echo "- **Requested by:** $GITHUB_ACTOR"
+            echo
+            echo "### Deployment comment"
+            printf '%s\n' "$DEPLOYMENT_COMMENT"
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          DEPLOYMENT_COMMENT: ${{ inputs.comment }}
 
-      - name: Check out released source
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      deployments: write
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ inputs.environment == 'production' && 'https://odysseus.offthegroundrunning.co.za' || 'https://staging-odysseus.offthegroundrunning.co.za' }}
+    env:
+      TARGET_ENVIRONMENT: ${{ inputs.environment }}
+      DEPLOYMENT_COMMENT: ${{ inputs.comment }}
+      RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Check out approved release
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ steps.release.outputs.tag }}
+          ref: ${{ needs.resolve.outputs.tag }}
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -101,7 +125,6 @@ jobs:
 
       - name: Publish deployment summary
         env:
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
           DEPLOY_URL: ${{ steps.target.outputs.url }}
         run: |
           {
