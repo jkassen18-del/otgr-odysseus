@@ -30,12 +30,12 @@ For the existing OTGR workspace, keep the Cloudflare Access self-hosted applicat
 
 The Worker validates the signed Cf-Access-Jwt-Assertion JWT, including signature, issuer, audience and expiry. It then resolves the verified email to an active Odysseus membership. Authenticated users without a workspace membership are denied. Do not remove this check or make tenant selection client-controlled.
 
-To bootstrap the first workspace, create an organization, user and owner membership using parameterized SQL through the D1 console or a controlled admin process. Use UUIDs and the exact email asserted by Cloudflare Access. Do not create a public self-registration endpoint.
+For the existing OTGR workspace only, bootstrap or preserve its organization, user and owner membership using parameterized SQL through the D1 console or a controlled admin process. Use UUIDs and the exact email asserted by Cloudflare Access. New organizations should use the verified public registration flow; do not create an alternate SQL bootstrap for ordinary customers.
 
 ## First deployment
 
 1. Add the GitHub secrets above to both GitHub Environments.
-2. Configure the Cloudflare Access application and Worker variables for each hostname.
+2. Retain the Cloudflare Access application and its `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` variables only for the existing OTGR compatibility path. New standalone accounts authenticate directly with Odysseus sessions.
 3. Merge changes to `main`. Pull requests run build and test checks; a successful post-merge validation creates the next numbered release.
 4. Start **Deploy to staging** manually from GitHub Actions. It selects the latest numbered release, pauses for the protected staging Environment review, then deploys after approval.
 5. Verify `https://staging-odysseus.offthegroundrunning.co.za` and complete the first-workspace bootstrap against the staging database.
