@@ -9,7 +9,7 @@
   "scripts": {
     "check": "node --check src/index.js && node --check src/auth.js && node --check src/auth-ui.js && node --check src/node-server.js && node --check src/adapters/libsql-d1.js && node --check src/adapters/database-provider.js && node --check src/adapters/postgres-d1.js && node --check scripts/migrate-libsql.mjs && node --check scripts/migrate-postgres.mjs && node --check src/integrations/catalog.js && node scripts/check-migrations.mjs && node scripts/check-postgres-migrations.mjs",
     "test": "node --test",
-    "test:postgres": "node --test test/postgres-migrations.test.js",
+    "test:postgres": "node --test test/postgres-migrations.test.js test/postgres-application.test.js",
     "build": "npx --yes wrangler@4.135.0 deploy --dry-run --outdir dist",
     "dev": "npx wrangler@4.135.0 dev",
     "deploy:staging": "npx wrangler@4.135.0 deploy --env staging",
