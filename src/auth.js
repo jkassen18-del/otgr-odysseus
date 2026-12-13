@@ -72,7 +72,12 @@ async function consumeRateLimit(env, purpose, email, request, maximum = RATE_LIM
   const accountBlocked = await consumeRateLimitKey(env, accountKey, maximum);
   const sourceBlocked = await consumeRateLimitKey(env, sourceKey, Math.max(maximum * 5, 20));
   const retentionCutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  await env.DB.prepare("DELETE FROM auth_rate_limits WHERE updated_at < ?").bind(retentionCutoff).run();
+  const nowIso = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM auth_rate_limits WHERE updated_at < ?").bind(retentionCutoff),
+    env.DB.prepare("DELETE FROM signup_intents WHERE expires_at <= ?").bind(nowIso),
+    env.DB.prepare("DELETE FROM auth_challenges WHERE expires_at <= ?").bind(nowIso)
+  ]);
   return accountBlocked || sourceBlocked;
 }
 
