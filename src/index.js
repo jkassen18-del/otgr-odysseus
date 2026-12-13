@@ -29,11 +29,11 @@ const APP_HTML = `<!doctype html>
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.section-head h2{margin:0;font-size:13px;font-weight:600;letter-spacing:-.015em}.section-meta{color:var(--subtle);font-size:10px}
 .ticket-panel{overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.ticket-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;border-bottom:1px solid var(--line)}.filters{display:flex;align-items:center;gap:3px;min-width:0;overflow-x:auto}.filter{flex-shrink:0;padding:5px 8px;border:0;border-radius:5px;background:transparent;color:var(--subtle);font-size:10px}.filter:hover{background:var(--surface-hover);color:var(--text)}.filter.active{background:#24242a;color:#f4f4f5}.filter-count{margin-left:4px;color:#777780;font:9px var(--mono)}.list-search{width:180px;flex-shrink:0;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:#0d0d0f;color:var(--text);font-size:10px}.list-search::placeholder{color:#66666f}.table-scroll{overflow-x:auto}.tickets{width:100%;border-collapse:collapse;text-align:left}.tickets th{height:32px;padding:0 13px;border-bottom:1px solid var(--line);color:var(--subtle);font-size:9px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}.tickets td{height:53px;padding:8px 13px;border-bottom:1px solid #202024;color:#d9d9df;font-size:11px;vertical-align:middle}.tickets tbody tr:last-child td{border-bottom:0}.tickets tbody tr{transition:background .12s}.tickets tbody tr:hover{background:#17171b}.ticket-title{display:block;max-width:460px;overflow:hidden;color:#e8e8ec;font-size:11px;font-weight:550;text-overflow:ellipsis;white-space:nowrap}.ticket-number{display:block;margin-top:2px;color:var(--subtle);font:10px var(--mono)}.status{display:inline-flex;align-items:center;gap:6px;color:#c5c5cc;font-size:10px;text-transform:capitalize;white-space:nowrap}.status-dot{width:6px;height:6px;border-radius:50%;background:#85858e}.status-open .status-dot{background:var(--blue)}.status-in_progress .status-dot{background:var(--accent)}.status-waiting .status-dot{background:var(--amber)}.status-resolved .status-dot,.status-closed .status-dot{background:var(--green)}.priority{font-size:10px;text-transform:capitalize;color:#a1a1aa}.priority-urgent,.priority-high{color:#e18b8e}.priority-normal{color:#c7ad78}.priority-low{color:#8aab9b}.date-cell{color:var(--subtle)!important;font:10px var(--mono)!important;white-space:nowrap}
 .empty{padding:48px 20px!important;text-align:center;color:var(--muted)!important}.empty strong{display:block;margin-bottom:4px;color:var(--text);font-size:12px;font-weight:550}.empty p{margin:0;color:var(--subtle);font-size:11px}
-.notice{min-height:18px;margin:9px 1px 0;color:var(--amber);font-size:10px}.mobile-nav{display:none}
+.notice{min-height:18px;margin:9px 1px 0;color:var(--amber);font-size:10px}.mobile-nav{display:none}.mobile-workspace{display:none}
 .backdrop{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.76);backdrop-filter:blur(3px)}.modal{width:min(480px,100%);padding:20px;border:1px solid #37373e;border-radius:10px;background:#141417;box-shadow:0 20px 70px rgba(0,0,0,.55);animation:modal-in .16s ease-out}.modal h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.025em}.modal-intro{margin:5px 0 18px;color:var(--muted);font-size:11px}.field{display:grid;gap:6px;margin:13px 0}.field label{color:#c4c4cc;font-size:11px;font-weight:500}.field input,.field textarea,.field select{width:100%;min-height:35px;padding:8px 10px;border:1px solid #37373e;border-radius:6px;background:#0c0c0e;color:var(--text);font-size:11px}.field textarea{min-height:96px;resize:vertical}.field input:focus,.field textarea:focus,.field select:focus{border-color:#8586e5;outline:1px solid rgba(119,121,223,.22)}.form-error{min-height:16px;color:#e58a8e;font-size:10px}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px;padding-top:14px;border-top:1px solid var(--line)}
 @keyframes modal-in{from{opacity:0;transform:translateY(5px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:900px){.app{grid-template-columns:190px minmax(0,1fr)}.content{padding:28px 20px}.topbar{padding:0 20px}.search-global{width:180px}}
-@media(max-width:700px){.app{display:block}.sidebar{display:none}.topbar{height:50px;padding:0 15px}.search-global{width:min(48vw,220px)}.content{padding:25px 15px 40px}.mobile-nav{display:flex;gap:5px;padding:8px 14px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--sidebar)}.mobile-nav .nav-link{width:auto;white-space:nowrap}.page-heading{align-items:flex-start}.page-heading h1{font-size:22px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric:nth-child(3){border-left:0;border-top:1px solid var(--line)}.metric:nth-child(4){border-top:1px solid var(--line)}.ticket-toolbar{align-items:flex-start;flex-direction:column}.list-search{width:100%}.tickets th:nth-child(4),.tickets td:nth-child(4){display:none}}
+@media(max-width:700px){.app{display:block}.sidebar{display:none}.topbar{height:50px;padding:0 15px}.top-actions{gap:7px}.signout{padding:0 5px;font-size:9px}.search-global{width:min(43vw,220px)}.content{padding:25px 15px 40px}.mobile-nav{display:flex;align-items:center;gap:5px;padding:8px 14px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--sidebar)}.mobile-nav .nav-link{width:auto;white-space:nowrap}.mobile-workspace{display:block;min-height:30px;max-width:130px;padding:4px 7px;border:1px solid var(--line-strong);border-radius:5px;background:#151518;color:#d5d5dc;font-size:10px}.page-heading{align-items:flex-start}.page-heading h1{font-size:22px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric:nth-child(3){border-left:0;border-top:1px solid var(--line)}.metric:nth-child(4){border-top:1px solid var(--line)}.ticket-toolbar{align-items:flex-start;flex-direction:column}.list-search{width:100%}.tickets th:nth-child(4),.tickets td:nth-child(4){display:none}}
 @media(max-width:420px){.topbar{gap:8px}.crumb{font-size:10px}.search-global{width:42vw}.page-heading{gap:10px}.page-heading .button{padding:0 9px}.metrics{margin-bottom:22px}.metric{padding:12px}.metric-value{font-size:20px}.tickets th,.tickets td{padding-left:9px;padding-right:9px}.tickets th:nth-child(3),.tickets td:nth-child(3){display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
@@ -50,10 +50,8 @@ const APP_HTML = `<!doctype html>
   </div>
   <div class="nav-label">Workspace</div>
   <nav class="nav" aria-label="Main navigation">
-    <button class="nav-link active" type="button" aria-current="page"><span class="nav-glyph">◫</span>Overview</button>
-    <button class="nav-link" type="button"><span class="nav-glyph">≡</span>Tickets<span class="nav-count" id="nav-total">—</span></button>
-    <button class="nav-link" type="button"><span class="nav-glyph">◉</span>Customers</button>
-    <button class="nav-link" type="button"><span class="nav-glyph">⌁</span>Reports</button>
+    <a class="nav-link active" href="/" aria-current="page"><span class="nav-glyph">◫</span>Overview</a>
+    <a class="nav-link" href="#ticket-list"><span class="nav-glyph">≡</span>Tickets<span class="nav-count" id="nav-total">—</span></a>
   </nav>
   <div class="sidebar-bottom"><strong>OFF THE GROUND RUNNING</strong>ODYSSEUS · SERVICE WORKSPACE</div>
 </aside>
@@ -66,10 +64,9 @@ const APP_HTML = `<!doctype html>
     </div>
   </header>
   <nav class="mobile-nav" aria-label="Mobile navigation">
-    <button class="nav-link active" type="button" aria-current="page"><span class="nav-glyph">◫</span>Overview</button>
-    <button class="nav-link" type="button"><span class="nav-glyph">≡</span>Tickets</button>
-    <button class="nav-link" type="button"><span class="nav-glyph">◉</span>Customers</button>
-    <button class="nav-link" type="button"><span class="nav-glyph">⌁</span>Reports</button>
+    <select class="mobile-workspace" id="mobile-workspace" aria-label="Switch workspace"><option value="">Workspace</option></select>
+    <a class="nav-link active" href="/" aria-current="page"><span class="nav-glyph">◫</span>Overview</a>
+    <a class="nav-link" href="#ticket-list"><span class="nav-glyph">≡</span>Tickets</a>
   </nav>
   <section class="content">
     <div class="page-heading">
@@ -83,7 +80,7 @@ const APP_HTML = `<!doctype html>
       <div class="metric"><span class="metric-label">Resolved</span><strong class="metric-value" id="resolved">—</strong><div class="metric-note">Completed work</div></div>
     </section>
     <div class="section-head"><h2>Tickets</h2><span class="section-meta" id="result-count">Recent activity</span></div>
-    <section class="ticket-panel" aria-label="Ticket list">
+    <section class="ticket-panel" id="ticket-list" aria-label="Ticket list">
       <div class="ticket-toolbar">
         <div class="filters" role="group" aria-label="Filter tickets">
           <button class="filter active" type="button" data-filter="all" aria-pressed="true">All<span class="filter-count" id="count-all">—</span></button>
@@ -131,6 +128,12 @@ function closeModal(){backdrop.style.display="none";el("form").reset();el("form-
 el("create").addEventListener("click",openModal);
 el("cancel").addEventListener("click",closeModal);
 el("signout").addEventListener("click",async()=>{try{await api("/api/v1/auth/logout",{method:"POST"});location.assign("/")}catch(error){message(error.message)}});
+el("mobile-workspace").addEventListener("change",async(event)=>{
+  const organizationId=event.target.value;
+  if(!organizationId)return;
+  try{await api("/api/v1/workspaces/active",{method:"POST",body:JSON.stringify({organization_id:organizationId})});location.reload()}
+  catch(error){message(error.message)}
+});
 el("workspace-switch").addEventListener("click",async()=>{
   const menu=el("workspace-menu");
   if(!menu.hidden){menu.hidden=true;el("workspace-switch").setAttribute("aria-expanded","false");return}
@@ -141,6 +144,7 @@ el("workspace-switch").addEventListener("click",async()=>{
       const option=document.createElement("button");
       option.type="button";option.className="workspace-option";
       option.setAttribute("aria-current",String(workspace.id===result.active_organization_id));
+      option.disabled=workspace.id!==result.active_organization_id&&!result.can_switch_workspaces;
       option.append(document.createTextNode(workspace.name));
       const detail=document.createElement("small");detail.textContent=workspace.role;option.append(detail);
       option.addEventListener("click",async()=>{
@@ -165,7 +169,7 @@ function setFilter(value){currentFilter=value;document.querySelectorAll("[data-f
 document.querySelectorAll("[data-filter]").forEach(button=>button.addEventListener("click",()=>setFilter(button.dataset.filter)));
 el("ticket-search").addEventListener("input",event=>{currentQuery=event.target.value;el("global-search").value=currentQuery;renderRows()});
 el("global-search").addEventListener("input",event=>{currentQuery=event.target.value;el("ticket-search").value=currentQuery;renderRows()});
-async function load(){try{const pair=await Promise.all([api("/api/v1/session"),api("/api/v1/tickets?limit=50")]);const session=pair[0];el("workspace").textContent=session.organization.name;const display=session.user.display_name||session.user.email;el("avatar").textContent=display.slice(0,2).toUpperCase();el("avatar").title=display;el("welcome").textContent="Signed in as "+display+" · Your team's service workload at a glance.";allTickets=pair[1].data;updateMetrics(allTickets);renderRows()}catch(error){message(error.message);const body=el("tickets");body.replaceChildren();const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=4;cell.className="empty";const strong=document.createElement("strong");strong.textContent="Unable to load tickets";const detail=document.createElement("p");detail.textContent="Refresh the page to retry. "+error.message;cell.append(strong,detail);row.append(cell);body.append(row)}}
+async function load(){try{const pair=await Promise.all([api("/api/v1/session"),api("/api/v1/tickets?limit=50"),api("/api/v1/workspaces")]);const session=pair[0];el("workspace").textContent=session.organization.name;const workspaceSelect=el("mobile-workspace");workspaceSelect.replaceChildren();pair[2].data.forEach(workspace=>{const option=document.createElement("option");option.value=workspace.id;option.textContent=workspace.name;workspaceSelect.append(option)});workspaceSelect.value=session.organization.id;workspaceSelect.disabled=!session.can_switch_workspaces&&pair[2].data.length<2;const display=session.user.display_name||session.user.email;el("avatar").textContent=display.slice(0,2).toUpperCase();el("avatar").title=display;el("welcome").textContent="Signed in as "+display+" · Your team's service workload at a glance.";allTickets=pair[1].data;updateMetrics(allTickets);renderRows()}catch(error){message(error.message);const body=el("tickets");body.replaceChildren();const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=4;cell.className="empty";const strong=document.createElement("strong");strong.textContent="Unable to load tickets";const detail=document.createElement("p");detail.textContent="Refresh the page to retry. "+error.message;cell.append(strong,detail);row.append(cell);body.append(row)}}
 el("form").addEventListener("submit",async event=>{event.preventDefault();const button=el("form").querySelector('button[type="submit"]');button.disabled=true;button.textContent="Creating…";el("form-error").textContent="";try{await api("/api/v1/tickets",{method:"POST",body:JSON.stringify({title:el("title").value,description:el("description").value,priority:el("priority").value})});closeModal();message("Ticket created.");await load()}catch(error){el("form-error").textContent=error.message}finally{button.disabled=false;button.textContent="Create ticket"}});
 load();
 </script>
@@ -258,13 +262,13 @@ function secure(response) {
 async function api(request, env, member) {
   const url = new URL(request.url);
   if (url.pathname === "/api/v1/session" && request.method === "GET") {
-    return json({ user: { id: member.user_id, email: member.email, display_name: member.display_name }, organization: { id: member.organization_id, name: member.organization_name }, role: member.role });
+    return json({ user: { id: member.user_id, email: member.email, display_name: member.display_name }, organization: { id: member.organization_id, name: member.organization_name }, role: member.role, can_switch_workspaces: Boolean(member.session_id) });
   }
   if (url.pathname === "/api/v1/workspaces" && request.method === "GET") {
     const result = await env.DB.prepare(
       "SELECT o.id, o.name, o.slug, m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id WHERE m.user_id = ? AND m.status = 'active' ORDER BY o.name COLLATE NOCASE ASC"
     ).bind(member.user_id).all();
-    return json({ data: result.results || [], active_organization_id: member.organization_id });
+    return json({ data: result.results || [], active_organization_id: member.organization_id, can_switch_workspaces: Boolean(member.session_id) });
   }
   if (url.pathname === "/api/v1/workspaces/active" && request.method === "POST") {
     if (!isSameOrigin(request)) return problem(403, "Cross-origin request blocked", "Requests must originate from this Odysseus workspace.");
