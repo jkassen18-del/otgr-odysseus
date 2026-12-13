@@ -10,7 +10,8 @@ The initial foundation uses Cloudflare Workers for the application/API and Cloud
 - Existing Cloudflare Access JWT verification and membership-based sign-in (temporary compatibility path).
 - Tenant-scoped ticket reads and writes.
 - D1 schema for organizations, users, memberships, customers, tickets, events and comments.
-- Additive identity foundation for password credentials, hashed sessions, email challenges, signup intents, organization invitations, custom roles and rate-limit state.
+- Email-verified organization registration, password sign-in, hashed server-side sessions and workspace switching, with Cloudflare Access retained as a compatibility path.
+- Additive identity schema for invitations, passwordless sign-in, password reset, custom roles and rate-limit state; those flows remain staged for subsequent implementation.
 - Ticket creation with validation, role checks and an audit event.
 - Separate staging and production Workers and D1 databases.
 - GitHub Actions for pull-request validation, staging deployment and manually approved production deployment.
@@ -34,7 +35,7 @@ Prerequisite: Node.js 22.
 
    npx wrangler@4.135.0 dev
 
-2. Apply the initial migration to the local database:
+2. Apply all pending migrations to the local database:
 
    npx wrangler@4.135.0 d1 migrations apply odysseus-local --local
 
@@ -43,7 +44,7 @@ Prerequisite: Node.js 22.
    npm run check
    npm test
 
-The current application routes still require Cloudflare Access configuration and a seeded local workspace membership. The new identity migration is schema groundwork only; standalone sign-in and public registration are not enabled yet. See the deployment, security and identity documents before configuring identity.
+Standalone registration and password sign-in are available when Resend is configured. Existing Cloudflare Access authentication remains as a compatibility fallback. Apply migrations locally before testing; public email flows require `RESEND_API_KEY`, `AUTH_EMAIL_FROM` and `APP_BASE_URL`. See the deployment, security and identity documents before configuring identity.
 
 ## Deployment
 
@@ -60,10 +61,12 @@ Required GitHub Actions secrets:
 - CLOUDFLARE_API_TOKEN
 - CLOUDFLARE_ACCOUNT_ID
 
-Required Worker variables in both environments:
+Worker configuration:
 
-- ACCESS_TEAM_DOMAIN
-- ACCESS_AUD
+- `APP_BASE_URL` is declared per environment in `wrangler.jsonc`.
+- `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are required only for the Cloudflare Access compatibility path.
+- `RESEND_API_KEY` must be configured as a Worker secret before public registration can send email.
+- `AUTH_EMAIL_FROM` must be configured as a verified sender identity.
 
 Never commit credentials or real customer data.
 

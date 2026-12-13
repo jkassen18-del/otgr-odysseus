@@ -4,6 +4,7 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-12",
   "workers_dev": true,
+  "vars": { "APP_BASE_URL": "http://localhost:8787" },
   "observability": { "enabled": true },
   "d1_databases": [{
     "binding": "DB",
@@ -18,7 +19,8 @@
       "routes": [{ "pattern": "staging-odysseus.offthegroundrunning.co.za", "custom_domain": true }],
       "vars": {
         "ACCESS_TEAM_DOMAIN": "staging-infragrid.cloudflareaccess.com",
-        "ACCESS_AUD": "921c8e05960d4781bb6d0b24a63d26621cc85be8a8259f15c84aa7319f2a5f65"
+        "ACCESS_AUD": "921c8e05960d4781bb6d0b24a63d26621cc85be8a8259f15c84aa7319f2a5f65",
+        "APP_BASE_URL": "https://staging-odysseus.offthegroundrunning.co.za"
       },
       "d1_databases": [{
         "binding": "DB",
@@ -31,6 +33,7 @@
       "name": "odysseus-prod",
       "workers_dev": true,
       "routes": [{ "pattern": "odysseus.offthegroundrunning.co.za", "custom_domain": true }],
+      "vars": { "APP_BASE_URL": "https://odysseus.offthegroundrunning.co.za" },
       "d1_databases": [{
         "binding": "DB",
         "database_name": "odysseus-prod",

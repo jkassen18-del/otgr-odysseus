@@ -21,21 +21,21 @@ Do not use a Global API Key. Do not commit either value. Protect the production 
 
 The deployment workflow applies pending D1 migrations before publishing the Worker. Migrations must remain backwards-compatible with the currently deployed code. Use expand/contract migrations for removals and renames.
 
-## Cloudflare Access (required)
+## Cloudflare Access (compatibility path)
 
-Before exposing the Worker URL to users, create a Cloudflare Access self-hosted application for the Worker hostname and configure an allow policy for approved users. Configure these Worker variables separately for staging and production:
+For the existing OTGR workspace, keep the Cloudflare Access self-hosted application and allow policy during the migration. New users can use Odysseus email registration and password sign-in without joining the owner's Access tenant. Configure these Worker variables only when retaining Access compatibility:
 
 - ACCESS_TEAM_DOMAIN: Cloudflare Zero Trust team domain, without the https scheme.
 - ACCESS_AUD: Access application's audience tag.
 
 The Worker validates the signed Cf-Access-Jwt-Assertion JWT, including signature, issuer, audience and expiry. It then resolves the verified email to an active Odysseus membership. Authenticated users without a workspace membership are denied. Do not remove this check or make tenant selection client-controlled.
 
-To bootstrap the first workspace, create an organization, user and owner membership using parameterized SQL through the D1 console or a controlled admin process. Use UUIDs and the exact email asserted by Cloudflare Access. Do not create a public self-registration endpoint.
+For the existing OTGR workspace only, bootstrap or preserve its organization, user and owner membership using parameterized SQL through the D1 console or a controlled admin process. Use UUIDs and the exact email asserted by Cloudflare Access. New organizations should use the verified public registration flow; do not create an alternate SQL bootstrap for ordinary customers.
 
 ## First deployment
 
 1. Add the GitHub secrets above to both GitHub Environments.
-2. Configure the Cloudflare Access application and Worker variables for each hostname.
+2. Retain the Cloudflare Access application and its `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` variables only for the existing OTGR compatibility path. New standalone accounts authenticate directly with Odysseus sessions.
 3. Merge changes to `main`. Pull requests run build and test checks; a successful post-merge validation creates the next numbered release.
 4. Start **Deploy to staging** manually from GitHub Actions. It selects the latest numbered release, pauses for the protected staging Environment review, then deploys after approval.
 5. Verify `https://staging-odysseus.offthegroundrunning.co.za` and complete the first-workspace bootstrap against the staging database.
@@ -56,3 +56,6 @@ The custom domains are declared as Cloudflare Worker custom domains in `wrangler
 - Review every migration before merge; destructive migrations must not run automatically.
 - Monitor Worker logs and D1 metrics in Cloudflare.
 - Roll back Worker code only after checking schema compatibility. Worker rollback does not reverse D1 data changes.
+
+
+## Transactional email\n\nConfigure the following for each Worker environment before enabling public registration:\n\n- `RESEND_API_KEY` as a Worker secret.\n- `AUTH_EMAIL_FROM` as a verified sender identity (for example, an address on your authenticated sending subdomain).\n- `APP_BASE_URL` as the exact public origin for that environment; it is declared in `wrangler.jsonc`.\n\nThe application sends email verification through Resend with a bounded request timeout. Do not deploy or test against live recipients until the sender domain's SPF/DKIM records and the Resend account are verified. Use an allowlisted test recipient in staging.\n

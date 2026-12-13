@@ -1,3 +1,6 @@
+import { handleAuthRequest, resolveSessionMember } from "./auth.js";
+import { AUTH_HTML } from "./auth-ui.js";
+
 const ACCESS_HEADER = "cf-access-jwt-assertion";
 const MAX_BODY_BYTES = 16 * 1024;
 const VALID_PRIORITIES = new Set(["low", "normal", "high", "urgent"]);
@@ -17,8 +20,8 @@ const APP_HTML = `<!doctype html>
 *{box-sizing:border-box}html,body{min-height:100%;margin:0}body{background:var(--bg)}button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #a5a6ff;outline-offset:2px}
 .app{min-height:100vh;display:grid;grid-template-columns:232px minmax(0,1fr)}.sidebar{height:100vh;position:sticky;top:0;display:flex;flex-direction:column;padding:18px 12px 14px;background:var(--sidebar);border-right:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 9px 21px;color:var(--text);font-size:14px;font-weight:650;letter-spacing:-.035em}.brand-mark{width:25px;height:25px;border:1px solid #66666f;border-radius:7px;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff}
-.workspace-switch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;margin:0 1px 22px;border:1px solid var(--line);border-radius:7px;background:#121215;text-align:left;color:var(--text)}.workspace-meta{min-width:0}.workspace-name{display:block;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.workspace-type{display:block;color:var(--subtle);font-size:10px;margin-top:1px}.chevron{color:var(--subtle);font-size:12px}
-.nav-label{padding:0 10px 7px;color:var(--subtle);font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase}.nav{display:grid;gap:2px}.nav-link{width:100%;display:flex;align-items:center;gap:10px;padding:7px 10px;border:0;border-radius:6px;background:transparent;color:#a1a1aa;text-align:left;font-size:12px}.nav-link:hover{background:var(--surface-hover);color:var(--text)}.nav-link.active{background:#1b1b20;color:#f4f4f5}.nav-glyph{width:15px;color:#85858e;text-align:center;font-size:13px}.nav-link.active .nav-glyph{color:#c5c5ff}.nav-count{margin-left:auto;color:var(--subtle);font:11px var(--mono)}
+.workspace-switch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;margin:0 1px 22px;border:1px solid var(--line);border-radius:7px;background:#121215;text-align:left;color:var(--text)}.workspace-meta{min-width:0}.workspace-name{display:block;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.workspace-type{display:block;color:var(--subtle);font-size:10px;margin-top:1px}.chevron{color:var(--subtle);font-size:12px}.workspace-picker{position:relative;margin:0 1px 22px}.workspace-switch{width:100%;margin:0 1px;display:flex;align-items:center;justify-content:space-between;gap:8px}.workspace-menu{position:absolute;z-index:5;top:calc(100% + 5px);left:0;right:0;padding:5px;border:1px solid var(--line-strong);border-radius:7px;background:#151518;box-shadow:0 12px 30px rgba(0,0,0,.35)}.workspace-menu[hidden]{display:none}.workspace-option{display:block;width:100%;padding:8px 9px;border:0;border-radius:5px;background:transparent;color:#c9c9d0;text-align:left;font-size:11px}.workspace-option:hover,.workspace-option[aria-current=true]{background:#25252b;color:#fff}.workspace-option small{display:block;margin-top:2px;color:var(--subtle);font-size:9px}.signout{min-height:28px;padding:0 7px;font-size:10px;white-space:nowrap}
+.nav-label{padding:0 10px 7px;color:var(--subtle);font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase}.nav{display:grid;gap:2px}.nav-link{width:100%;display:flex;align-items:center;gap:10px;padding:7px 10px;border:0;border-radius:6px;background:transparent;color:#a1a1aa;text-align:left;text-decoration:none;font-size:12px}.nav-link:hover{background:var(--surface-hover);color:var(--text)}.nav-link.active{background:#1b1b20;color:#f4f4f5}.nav-glyph{width:15px;color:#85858e;text-align:center;font-size:13px}.nav-link.active .nav-glyph{color:#c5c5ff}.nav-count{margin-left:auto;color:var(--subtle);font:11px var(--mono)}
 .sidebar-bottom{margin-top:auto;padding:13px 10px 2px;border-top:1px solid var(--line);color:var(--subtle);font-size:10px;line-height:1.7}.sidebar-bottom strong{display:block;color:#b5b5bd;font-size:10px;letter-spacing:.06em}
 .main{min-width:0}.topbar{height:54px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 30px;border-bottom:1px solid var(--line);background:rgba(9,9,10,.92)}.crumb{color:var(--subtle);font-size:11px}.crumb strong{color:#c4c4cc;font-weight:500}.top-actions{display:flex;align-items:center;gap:14px}.search-global{display:flex;align-items:center;gap:8px;width:220px;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:#101012;color:var(--subtle)}.search-global input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font-size:11px}.search-global input::placeholder{color:#707078}.kbd{padding:1px 5px;border:1px solid #34343a;border-radius:4px;color:#777780;font:10px var(--mono);white-space:nowrap}.avatar{width:26px;height:26px;display:grid;place-items:center;border:1px solid #41414a;border-radius:50%;background:#202026;color:#e7e7ed;font-size:9px;font-weight:650}
 .content{width:min(1160px,100%);margin:0 auto;padding:34px 30px 54px}.page-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:27px}.eyebrow{margin-bottom:5px;color:var(--subtle);font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase}.page-heading h1{margin:0;font-size:24px;line-height:1.2;font-weight:620;letter-spacing:-.045em}.page-description{margin:7px 0 0;color:var(--muted);font-size:12px}.button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:0 12px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface-raised);color:var(--text);font-size:11px;font-weight:550;transition:background .15s,border-color .15s,transform .1s}.button:hover{background:#222226;border-color:#4a4a52}.button:active{transform:scale(.98)}.button-primary{border-color:#dedee4;background:#ededf0;color:#101014}.button-primary:hover{border-color:#fff;background:#fff}.button-quiet{background:transparent;border-color:transparent;color:var(--muted)}.button-quiet:hover{background:var(--surface-hover);border-color:var(--line)}
@@ -26,11 +29,11 @@ const APP_HTML = `<!doctype html>
 .section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.section-head h2{margin:0;font-size:13px;font-weight:600;letter-spacing:-.015em}.section-meta{color:var(--subtle);font-size:10px}
 .ticket-panel{overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.ticket-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;border-bottom:1px solid var(--line)}.filters{display:flex;align-items:center;gap:3px;min-width:0;overflow-x:auto}.filter{flex-shrink:0;padding:5px 8px;border:0;border-radius:5px;background:transparent;color:var(--subtle);font-size:10px}.filter:hover{background:var(--surface-hover);color:var(--text)}.filter.active{background:#24242a;color:#f4f4f5}.filter-count{margin-left:4px;color:#777780;font:9px var(--mono)}.list-search{width:180px;flex-shrink:0;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:#0d0d0f;color:var(--text);font-size:10px}.list-search::placeholder{color:#66666f}.table-scroll{overflow-x:auto}.tickets{width:100%;border-collapse:collapse;text-align:left}.tickets th{height:32px;padding:0 13px;border-bottom:1px solid var(--line);color:var(--subtle);font-size:9px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}.tickets td{height:53px;padding:8px 13px;border-bottom:1px solid #202024;color:#d9d9df;font-size:11px;vertical-align:middle}.tickets tbody tr:last-child td{border-bottom:0}.tickets tbody tr{transition:background .12s}.tickets tbody tr:hover{background:#17171b}.ticket-title{display:block;max-width:460px;overflow:hidden;color:#e8e8ec;font-size:11px;font-weight:550;text-overflow:ellipsis;white-space:nowrap}.ticket-number{display:block;margin-top:2px;color:var(--subtle);font:10px var(--mono)}.status{display:inline-flex;align-items:center;gap:6px;color:#c5c5cc;font-size:10px;text-transform:capitalize;white-space:nowrap}.status-dot{width:6px;height:6px;border-radius:50%;background:#85858e}.status-open .status-dot{background:var(--blue)}.status-in_progress .status-dot{background:var(--accent)}.status-waiting .status-dot{background:var(--amber)}.status-resolved .status-dot,.status-closed .status-dot{background:var(--green)}.priority{font-size:10px;text-transform:capitalize;color:#a1a1aa}.priority-urgent,.priority-high{color:#e18b8e}.priority-normal{color:#c7ad78}.priority-low{color:#8aab9b}.date-cell{color:var(--subtle)!important;font:10px var(--mono)!important;white-space:nowrap}
 .empty{padding:48px 20px!important;text-align:center;color:var(--muted)!important}.empty strong{display:block;margin-bottom:4px;color:var(--text);font-size:12px;font-weight:550}.empty p{margin:0;color:var(--subtle);font-size:11px}
-.notice{min-height:18px;margin:9px 1px 0;color:var(--amber);font-size:10px}.mobile-nav{display:none}
+.notice{min-height:18px;margin:9px 1px 0;color:var(--amber);font-size:10px}.mobile-nav{display:none}.mobile-workspace{display:none}
 .backdrop{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.76);backdrop-filter:blur(3px)}.modal{width:min(480px,100%);padding:20px;border:1px solid #37373e;border-radius:10px;background:#141417;box-shadow:0 20px 70px rgba(0,0,0,.55);animation:modal-in .16s ease-out}.modal h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.025em}.modal-intro{margin:5px 0 18px;color:var(--muted);font-size:11px}.field{display:grid;gap:6px;margin:13px 0}.field label{color:#c4c4cc;font-size:11px;font-weight:500}.field input,.field textarea,.field select{width:100%;min-height:35px;padding:8px 10px;border:1px solid #37373e;border-radius:6px;background:#0c0c0e;color:var(--text);font-size:11px}.field textarea{min-height:96px;resize:vertical}.field input:focus,.field textarea:focus,.field select:focus{border-color:#8586e5;outline:1px solid rgba(119,121,223,.22)}.form-error{min-height:16px;color:#e58a8e;font-size:10px}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px;padding-top:14px;border-top:1px solid var(--line)}
 @keyframes modal-in{from{opacity:0;transform:translateY(5px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:900px){.app{grid-template-columns:190px minmax(0,1fr)}.content{padding:28px 20px}.topbar{padding:0 20px}.search-global{width:180px}}
-@media(max-width:700px){.app{display:block}.sidebar{display:none}.topbar{height:50px;padding:0 15px}.search-global{width:min(48vw,220px)}.content{padding:25px 15px 40px}.mobile-nav{display:flex;gap:5px;padding:8px 14px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--sidebar)}.mobile-nav .nav-link{width:auto;white-space:nowrap}.page-heading{align-items:flex-start}.page-heading h1{font-size:22px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric:nth-child(3){border-left:0;border-top:1px solid var(--line)}.metric:nth-child(4){border-top:1px solid var(--line)}.ticket-toolbar{align-items:flex-start;flex-direction:column}.list-search{width:100%}.tickets th:nth-child(4),.tickets td:nth-child(4){display:none}}
+@media(max-width:700px){.app{display:block}.sidebar{display:none}.topbar{height:50px;padding:0 15px}.top-actions{gap:7px}.signout{padding:0 5px;font-size:9px}.search-global{width:min(43vw,220px)}.content{padding:25px 15px 40px}.mobile-nav{display:flex;align-items:center;gap:5px;padding:8px 14px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--sidebar)}.mobile-nav .nav-link{width:auto;white-space:nowrap}.mobile-workspace{display:block;min-height:30px;max-width:130px;padding:4px 7px;border:1px solid var(--line-strong);border-radius:5px;background:#151518;color:#d5d5dc;font-size:10px}.page-heading{align-items:flex-start}.page-heading h1{font-size:22px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric:nth-child(3){border-left:0;border-top:1px solid var(--line)}.metric:nth-child(4){border-top:1px solid var(--line)}.ticket-toolbar{align-items:flex-start;flex-direction:column}.list-search{width:100%}.tickets th:nth-child(4),.tickets td:nth-child(4){display:none}}
 @media(max-width:420px){.topbar{gap:8px}.crumb{font-size:10px}.search-global{width:42vw}.page-heading{gap:10px}.page-heading .button{padding:0 9px}.metrics{margin-bottom:22px}.metric{padding:12px}.metric-value{font-size:20px}.tickets th,.tickets td{padding-left:9px;padding-right:9px}.tickets th:nth-child(3),.tickets td:nth-child(3){display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
@@ -39,15 +42,16 @@ const APP_HTML = `<!doctype html>
 <div class="app">
 <aside class="sidebar">
   <div class="brand"><span class="brand-mark">O</span><span>odysseus</span></div>
-  <button class="workspace-switch" type="button" aria-label="Current workspace">
-    <span class="workspace-meta"><span class="workspace-name" id="workspace">Your workspace</span><span class="workspace-type">OTGR · Service operations</span></span><span class="chevron">⌄</span>
-  </button>
+  <div class="workspace-picker">
+    <button class="workspace-switch" id="workspace-switch" type="button" aria-label="Switch workspace" aria-controls="workspace-menu" aria-expanded="false">
+      <span class="workspace-meta"><span class="workspace-name" id="workspace">Your workspace</span><span class="workspace-type">Service operations</span></span><span class="chevron">⌄</span>
+    </button>
+    <div class="workspace-menu" id="workspace-menu" role="group" aria-label="Your workspaces" hidden></div>
+  </div>
   <div class="nav-label">Workspace</div>
   <nav class="nav" aria-label="Main navigation">
-    <button class="nav-link active" type="button" aria-current="page"><span class="nav-glyph">◫</span>Overview</button>
-    <button class="nav-link" type="button"><span class="nav-glyph">≡</span>Tickets<span class="nav-count" id="nav-total">—</span></button>
-    <button class="nav-link" type="button"><span class="nav-glyph">◉</span>Customers</button>
-    <button class="nav-link" type="button"><span class="nav-glyph">⌁</span>Reports</button>
+    <a class="nav-link active" href="/" aria-current="page"><span class="nav-glyph">◫</span>Overview</a>
+    <a class="nav-link" href="#ticket-list"><span class="nav-glyph">≡</span>Tickets<span class="nav-count" id="nav-total">—</span></a>
   </nav>
   <div class="sidebar-bottom"><strong>OFF THE GROUND RUNNING</strong>ODYSSEUS · SERVICE WORKSPACE</div>
 </aside>
@@ -56,14 +60,13 @@ const APP_HTML = `<!doctype html>
     <div class="crumb">Workspace <span aria-hidden="true">/</span> <strong>Overview</strong></div>
     <div class="top-actions">
       <label class="search-global"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Search tickets…" aria-label="Search tickets"><kbd class="kbd">/</kbd></label>
-      <span class="avatar" id="avatar" aria-label="Signed-in user">OT</span>
+      <span class="avatar" id="avatar" aria-label="Signed-in user">OT</span><button class="button button-quiet signout" id="signout" type="button">Sign out</button>
     </div>
   </header>
   <nav class="mobile-nav" aria-label="Mobile navigation">
-    <button class="nav-link active" type="button" aria-current="page"><span class="nav-glyph">◫</span>Overview</button>
-    <button class="nav-link" type="button"><span class="nav-glyph">≡</span>Tickets</button>
-    <button class="nav-link" type="button"><span class="nav-glyph">◉</span>Customers</button>
-    <button class="nav-link" type="button"><span class="nav-glyph">⌁</span>Reports</button>
+    <select class="mobile-workspace" id="mobile-workspace" aria-label="Switch workspace"><option value="">Workspace</option></select>
+    <a class="nav-link active" href="/" aria-current="page"><span class="nav-glyph">◫</span>Overview</a>
+    <a class="nav-link" href="#ticket-list"><span class="nav-glyph">≡</span>Tickets</a>
   </nav>
   <section class="content">
     <div class="page-heading">
@@ -77,7 +80,7 @@ const APP_HTML = `<!doctype html>
       <div class="metric"><span class="metric-label">Resolved</span><strong class="metric-value" id="resolved">—</strong><div class="metric-note">Completed work</div></div>
     </section>
     <div class="section-head"><h2>Tickets</h2><span class="section-meta" id="result-count">Recent activity</span></div>
-    <section class="ticket-panel" aria-label="Ticket list">
+    <section class="ticket-panel" id="ticket-list" aria-label="Ticket list">
       <div class="ticket-toolbar">
         <div class="filters" role="group" aria-label="Filter tickets">
           <button class="filter active" type="button" data-filter="all" aria-pressed="true">All<span class="filter-count" id="count-all">—</span></button>
@@ -124,6 +127,38 @@ function openModal(){opener=document.activeElement;backdrop.style.display="flex"
 function closeModal(){backdrop.style.display="none";el("form").reset();el("form-error").textContent="";if(opener&&typeof opener.focus==="function")opener.focus()}
 el("create").addEventListener("click",openModal);
 el("cancel").addEventListener("click",closeModal);
+el("signout").addEventListener("click",async()=>{try{await api("/api/v1/auth/logout",{method:"POST"});location.assign("/")}catch(error){message(error.message)}});
+el("mobile-workspace").addEventListener("change",async(event)=>{
+  const organizationId=event.target.value;
+  if(!organizationId)return;
+  try{await api("/api/v1/workspaces/active",{method:"POST",body:JSON.stringify({organization_id:organizationId})});location.reload()}
+  catch(error){message(error.message)}
+});
+el("workspace-switch").addEventListener("click",async()=>{
+  const menu=el("workspace-menu");
+  if(!menu.hidden){menu.hidden=true;el("workspace-switch").setAttribute("aria-expanded","false");return}
+  try{
+    const result=await api("/api/v1/workspaces");
+    menu.replaceChildren();
+    result.data.forEach(workspace=>{
+      const option=document.createElement("button");
+      option.type="button";option.className="workspace-option";
+      option.setAttribute("aria-current",String(workspace.id===result.active_organization_id));
+      option.disabled=workspace.id!==result.active_organization_id&&!result.can_switch_workspaces;
+      option.append(document.createTextNode(workspace.name));
+      const detail=document.createElement("small");detail.textContent=workspace.role;option.append(detail);
+      option.addEventListener("click",async()=>{
+        if(workspace.id===result.active_organization_id){menu.hidden=true;el("workspace-switch").setAttribute("aria-expanded","false");return}
+        try{await api("/api/v1/workspaces/active",{method:"POST",body:JSON.stringify({organization_id:workspace.id})});location.reload()}
+        catch(error){message(error.message);menu.hidden=true}
+      });
+      menu.append(option);
+    });
+    menu.hidden=false;el("workspace-switch").setAttribute("aria-expanded","true");
+  }catch(error){message(error.message)}
+});
+document.addEventListener("click",event=>{if(!event.target.closest(".workspace-picker")){el("workspace-menu").hidden=true;el("workspace-switch").setAttribute("aria-expanded","false")}});
+
 backdrop.addEventListener("click",(event)=>{if(event.target===backdrop)closeModal()});
 document.addEventListener("keydown",(event)=>{if(event.key==="Escape"&&backdrop.style.display==="flex")closeModal();if(event.key==="/"&&!["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)&&backdrop.style.display!=="flex"){event.preventDefault();el("global-search").focus()}});
 function formatDate(value){const date=new Date(value);if(Number.isNaN(date.getTime()))return "—";return new Intl.DateTimeFormat(undefined,{day:"numeric",month:"short"}).format(date)}
@@ -134,7 +169,7 @@ function setFilter(value){currentFilter=value;document.querySelectorAll("[data-f
 document.querySelectorAll("[data-filter]").forEach(button=>button.addEventListener("click",()=>setFilter(button.dataset.filter)));
 el("ticket-search").addEventListener("input",event=>{currentQuery=event.target.value;el("global-search").value=currentQuery;renderRows()});
 el("global-search").addEventListener("input",event=>{currentQuery=event.target.value;el("ticket-search").value=currentQuery;renderRows()});
-async function load(){try{const pair=await Promise.all([api("/api/v1/session"),api("/api/v1/tickets?limit=50")]);const session=pair[0];el("workspace").textContent=session.organization.name;const display=session.user.display_name||session.user.email;el("avatar").textContent=display.slice(0,2).toUpperCase();el("avatar").title=display;el("welcome").textContent="Signed in as "+display+" · Your team's service workload at a glance.";allTickets=pair[1].data;updateMetrics(allTickets);renderRows()}catch(error){message(error.message);const body=el("tickets");body.replaceChildren();const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=4;cell.className="empty";const strong=document.createElement("strong");strong.textContent="Unable to load tickets";const detail=document.createElement("p");detail.textContent="Refresh the page to retry. "+error.message;cell.append(strong,detail);row.append(cell);body.append(row)}}
+async function load(){try{const pair=await Promise.all([api("/api/v1/session"),api("/api/v1/tickets?limit=50"),api("/api/v1/workspaces")]);const session=pair[0];el("workspace").textContent=session.organization.name;const workspaceSelect=el("mobile-workspace");workspaceSelect.replaceChildren();pair[2].data.forEach(workspace=>{const option=document.createElement("option");option.value=workspace.id;option.textContent=workspace.name;workspaceSelect.append(option)});workspaceSelect.value=session.organization.id;workspaceSelect.disabled=!session.can_switch_workspaces;el("signout").hidden=!session.can_switch_workspaces;const display=session.user.display_name||session.user.email;el("avatar").textContent=display.slice(0,2).toUpperCase();el("avatar").title=display;el("welcome").textContent="Signed in as "+display+" · Your team's service workload at a glance.";allTickets=pair[1].data;updateMetrics(allTickets);renderRows()}catch(error){message(error.message);const body=el("tickets");body.replaceChildren();const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=4;cell.className="empty";const strong=document.createElement("strong");strong.textContent="Unable to load tickets";const detail=document.createElement("p");detail.textContent="Refresh the page to retry. "+error.message;cell.append(strong,detail);row.append(cell);body.append(row)}}
 el("form").addEventListener("submit",async event=>{event.preventDefault();const button=el("form").querySelector('button[type="submit"]');button.disabled=true;button.textContent="Creating…";el("form-error").textContent="";try{await api("/api/v1/tickets",{method:"POST",body:JSON.stringify({title:el("title").value,description:el("description").value,priority:el("priority").value})});closeModal();message("Ticket created.");await load()}catch(error){el("form-error").textContent=error.message}finally{button.disabled=false;button.textContent="Create ticket"}});
 load();
 </script>
@@ -154,7 +189,7 @@ export function validateTicketPayload(value) {
 
 export function isSameOrigin(request) {
   const origin = request.headers.get("Origin");
-  return !origin || origin === new URL(request.url).origin;
+  return origin === new URL(request.url).origin;
 }
 
 function json(data, status = 200) {
@@ -199,6 +234,8 @@ export async function verifyAccessJwt(token, env, now = Math.floor(Date.now() / 
 }
 
 async function requireMember(request, env) {
+  const sessionMember = await resolveSessionMember(request, env);
+  if (sessionMember) return { member: sessionMember };
   const token = request.headers.get(ACCESS_HEADER);
   if (!token) return { response: problem(401, "Unauthenticated", "Sign in through your organization's Cloudflare Access policy.") };
   let identity;
@@ -225,7 +262,39 @@ function secure(response) {
 async function api(request, env, member) {
   const url = new URL(request.url);
   if (url.pathname === "/api/v1/session" && request.method === "GET") {
-    return json({ user: { id: member.user_id, email: member.email, display_name: member.display_name }, organization: { id: member.organization_id, name: member.organization_name }, role: member.role });
+    return json({ user: { id: member.user_id, email: member.email, display_name: member.display_name }, organization: { id: member.organization_id, name: member.organization_name }, role: member.role, can_switch_workspaces: Boolean(member.session_id) });
+  }
+  if (url.pathname === "/api/v1/workspaces" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      "SELECT o.id, o.name, o.slug, m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id WHERE m.user_id = ? AND m.status = 'active' ORDER BY o.name COLLATE NOCASE ASC"
+    ).bind(member.user_id).all();
+    return json({ data: result.results || [], active_organization_id: member.organization_id, can_switch_workspaces: Boolean(member.session_id) });
+  }
+  if (url.pathname === "/api/v1/workspaces/active" && request.method === "POST") {
+    if (!isSameOrigin(request)) return problem(403, "Cross-origin request blocked", "Requests must originate from this Odysseus workspace.");
+    if (!member.session_id) return problem(400, "Session required", "Workspace switching requires an Odysseus session. Sign in again.");
+    if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return problem(415, "Unsupported media type", "Send workspace selection as application/json.");
+    const length = Number(request.headers.get("content-length") || 0);
+    if (length > MAX_BODY_BYTES) return problem(413, "Payload too large", "Workspace selection is too large.");
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return problem(413, "Payload too large", "Workspace selection is too large.");
+    let payload;
+    try { payload = JSON.parse(raw); } catch { return problem(400, "Invalid JSON", "The request body must contain valid JSON."); }
+    const organizationId = typeof payload?.organization_id === "string" ? payload.organization_id : "";
+    if (!organizationId || organizationId.length > 64) return problem(400, "Invalid workspace", "Choose a valid workspace.");
+    const membership = await env.DB.prepare(
+      "SELECT o.id, o.name FROM memberships m JOIN organizations o ON o.id = m.organization_id WHERE m.user_id = ? AND m.organization_id = ? AND m.status = 'active' LIMIT 1"
+    ).bind(member.user_id, organizationId).first();
+    if (!membership) return problem(404, "Workspace not found", "You do not have access to that workspace.");
+    const now = new Date().toISOString();
+    const results = await env.DB.batch([
+      env.DB.prepare("UPDATE auth_sessions SET active_organization_id = ?, last_seen_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL AND expires_at > ?")
+        .bind(organizationId, now, member.session_id, member.user_id, now),
+      env.DB.prepare("INSERT INTO workspace_switch_events (id, session_id, user_id, from_organization_id, to_organization_id, created_at) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM auth_sessions WHERE id = ? AND user_id = ? AND active_organization_id = ? AND revoked_at IS NULL)")
+        .bind(crypto.randomUUID(), member.session_id, member.user_id, member.organization_id, organizationId, now, member.session_id, member.user_id, organizationId)
+    ]);
+    if (!results?.[0]?.meta?.changes) return problem(401, "Session expired", "Sign in again before changing workspaces.");
+    return json({ active_organization_id: membership.id, organization: membership });
   }
   if (url.pathname === "/api/v1/tickets" && request.method === "GET") {
     const parsed = Number(url.searchParams.get("limit") || 25);
@@ -267,8 +336,15 @@ export default {
     if (url.pathname === "/healthz") return secure(json({ status: "ok", service: "odysseus" }));
     if (url.pathname !== "/" && !url.pathname.startsWith("/api/")) return secure(problem(404, "Not found", "The requested resource does not exist."));
     try {
+      const authResponse = await handleAuthRequest(request, env);
+      if (authResponse) return secure(authResponse);
       const auth = await requireMember(request, env);
-      if (auth.response) return secure(auth.response);
+      if (auth.response) {
+        if (url.pathname === "/" && request.method === "GET" && auth.response.status === 401) {
+          return secure(new Response(AUTH_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }));
+        }
+        return secure(auth.response);
+      }
       let response;
       if (url.pathname.startsWith("/api/")) response = await api(request, env, auth.member);
       else if (request.method === "GET") response = new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });

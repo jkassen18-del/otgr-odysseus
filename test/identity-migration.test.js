@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync("migrations/0002_identity_multitenancy.sql", "utf8");
+const workspaceMigration = readFileSync("migrations/0003_workspace_sessions.sql", "utf8");
 
 test("identity migration is additive and preserves existing identities", () => {
   assert.match(migration, /ALTER TABLE users ADD COLUMN email_verified_at TEXT/i);
@@ -48,4 +49,13 @@ test("authentication rate-limit state is keyed by a hash", () => {
   assert.match(migration, /CREATE TABLE auth_rate_limits/i);
   assert.match(migration, /key_hash TEXT PRIMARY KEY NOT NULL/i);
   assert.match(migration, /blocked_until TEXT/i);
+  assert.match(workspaceMigration, /idx_auth_rate_limits_updated_at/i);
+  assert.match(workspaceMigration, /idx_signup_intents_expiry/i);
+});
+
+test("workspace session migration stores active organization and audits switches", () => {
+  assert.match(workspaceMigration, /ALTER TABLE auth_sessions ADD COLUMN active_organization_id TEXT/i);
+  assert.match(workspaceMigration, /CREATE TABLE workspace_switch_events/i);
+  assert.match(workspaceMigration, /idx_auth_sessions_active_organization/i);
+  assert.doesNotMatch(workspaceMigration, /DROP TABLE|DROP DATABASE|DELETE FROM/i);
 });

@@ -16,9 +16,9 @@ test("ticket validation rejects unsupported priorities", () => {
 test("ticket validation enforces description size", () => {
   assert.match(validateTicketPayload({ title: "Issue", description: "x".repeat(10001) }).error, /10,000/);
 });
-test("same-origin guard accepts same or absent origin", () => {
+test("same-origin guard requires an exact Origin header", () => {
   assert.equal(isSameOrigin(new Request("https://odysseus.example/api", { headers: { origin: "https://odysseus.example" } })), true);
-  assert.equal(isSameOrigin(new Request("https://odysseus.example/api")), true);
+  assert.equal(isSameOrigin(new Request("https://odysseus.example/api")), false);
 });
 test("same-origin guard rejects foreign origins", () => {
   assert.equal(isSameOrigin(new Request("https://odysseus.example/api", { headers: { origin: "https://attacker.example" } })), false);
