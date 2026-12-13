@@ -49,6 +49,8 @@ async function consumeRateLimitKey(env, key, maximum) {
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(key));
   const keyHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
   const now = new Date();
+  const existing = await env.DB.prepare("SELECT blocked_until FROM auth_rate_limits WHERE key_hash = ?").bind(keyHash).first();
+  if (existing?.blocked_until && Date.parse(existing.blocked_until) > now.getTime()) return true;
   const nowIso = now.toISOString();
   const cutoffIso = new Date(now.getTime() - RATE_WINDOW_MS).toISOString();
   const blockedUntil = new Date(now.getTime() + RATE_WINDOW_MS).toISOString();
