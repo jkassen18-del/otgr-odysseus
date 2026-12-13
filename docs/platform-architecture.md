@@ -2,7 +2,7 @@
 
 ## Product requirement
 
-Odysseus is a multi-tenant service-management product, not a Cloudflare application. An organization must be able to operate its own installation, data, identity configuration, email delivery, secrets, domain and hosting environment. OTGR's Cloudflare account, Access tenant, D1 databases and Resend credentials are not customer prerequisites.
+Odysseus is a multi-tenant service-management product, not a Cloudflare application. An organisation must be able to operate its own installation, data, identity configuration, email delivery, secrets, domain and hosting environment. OTGR's Cloudflare account, Access tenant, D1 databases and Resend credentials are not customer prerequisites.
 
 Cloudflare remains a supported deployment and development target. It is not the product's mandatory control plane.
 
@@ -11,7 +11,7 @@ Cloudflare remains a supported deployment and development target. It is not the 
 The application is being separated into four concerns:
 
 1. **Product core** — HTTP routes, tenant authorization, ticketing, workspace rules and business workflows.
-2. **Identity providers** — native Odysseus credentials first; customer-configured OIDC/OAuth providers and enterprise SSO are extension points. Cloudflare Access is a legacy OTGR compatibility provider only.
+2. **Identity providers** — native Odysseus credentials first; customer-configured OIDC/OAuth providers and enterprise SSO are planned extension points. Cloudflare Access is a legacy OTGR compatibility provider only.
 3. **Infrastructure adapters** — database, email, object storage, background jobs, cache and observability.
 4. **Runtime adapters** — Cloudflare Workers and standard Node.js hosting.
 
@@ -27,35 +27,64 @@ The existing Worker entry point and D1 binding remain supported. This is the OTG
 
 The Node HTTP adapter wraps the existing Fetch-standard application handler. The container can run on Azure Container Apps, Azure App Service (container), AWS ECS/Fargate, AWS App Runner, Kubernetes, or a customer's own VM/container platform.
 
-The Node runtime currently uses a libSQL adapter that exposes the D1-compatible query surface required by the existing application. This is an initial portability bridge, not a claim that every SQL engine is supported.
+The Node runtime currently uses libSQL. Its adapter exposes the D1-compatible query surface required by the existing application. This is an initial portability bridge, not a claim that every SQL engine is supported.
+
+## Database provider boundary
+
+The provider registry lives in `src/adapters/database-provider.js`. It currently resolves two implemented providers:
+
+- `d1` — validates and returns the Cloudflare D1 binding.
+- `libsql` — wraps a libSQL client using `createD1CompatibleDatabase`.
+
+The application currently consumes the D1-compatible query contract: `prepare()`, bound statements, `first()`, `all()`, `run()` and `batch()`. The registry makes provider selection explicit and prevents an unknown provider from silently falling back to another database.
+
+This is not yet a dialect-neutral repository layer. Existing SQL and migrations use SQLite features, including `?` placeholders, `PRAGMA`, `strftime`, SQLite constraints and SQLite conflict handling. A PostgreSQL implementation must not be added by simply pointing the existing adapter at a PostgreSQL URL.
+
+### PostgreSQL requirements before support can be claimed
+
+1. Define and test PostgreSQL-specific query execution and transaction semantics.
+2. Convert placeholders and result handling safely, without fragile global SQL replacement.
+3. Add a PostgreSQL migration set or a deliberate dialect-aware migration system.
+4. Cover differences in timestamps, booleans, JSON, collations, partial indexes, conflict handling and generated identifiers.
+5. Run the complete existing product and tenant-isolation test suite against PostgreSQL.
+6. Document backup, connection pooling, TLS and secret configuration for managed PostgreSQL services.
+
+Azure Database for PostgreSQL and AWS RDS/Aurora PostgreSQL can be supported by a tested PostgreSQL adapter. Azure SQL Database is a separate SQL dialect and requires a separate implementation.
 
 ## Database configuration
 
 For the Node runtime:
 
-- DATABASE_URL — libSQL URL. Use file:/var/lib/odysseus/odysseus.db for a persistent local volume or a remote libSQL/Turso URL.
-- DATABASE_AUTH_TOKEN — optional database authentication token.
-- APP_BASE_URL — canonical externally visible HTTPS origin.
-- PORT — optional HTTP listen port; defaults to 3000.
+- `DATABASE_PROVIDER=libsql` — currently the only Node.js provider.
+- `DATABASE_URL` — libSQL URL. Use `file:/var/lib/odysseus/odysseus.db` for a persistent local volume or a remote libSQL/Turso URL.
+- `DATABASE_AUTH_TOKEN` — optional database authentication token.
+- `APP_BASE_URL` — canonical externally visible HTTPS origin.
+- `PORT` — optional HTTP listen port; defaults to 3000.
 
 Use a persistent volume for a local database file. Do not use ephemeral container storage for production data. Back up and restore the database using the chosen database provider's supported procedures.
 
-Cloudflare D1 continues to be configured through wrangler.jsonc; it does not require DATABASE_URL.
+Cloudflare D1 continues to be configured through `wrangler.jsonc`; it does not require `DATABASE_URL`.
 
 ## Identity and email
 
-Native email/password authentication remains available independently of Cloudflare Access. ACCESS_TEAM_DOMAIN and ACCESS_AUD are optional and exist only for compatibility with the OTGR workspace during migration.
+Native email/password and passwordless authentication are implemented independently of Cloudflare Access. `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are optional and exist only for compatibility with the OTGR workspace during migration.
 
-Transactional email is currently implemented with Resend. The next provider-adapter stage must make email delivery selectable per installation and add customer-configured OIDC/OAuth identity providers. No customer may be required to use OTGR's sender domain or identity tenant.
+Transactional email is currently implemented directly with Resend. A selectable email-provider interface and customer-configured SMTP support are not implemented yet. The next identity stage must add customer-configured OIDC/OAuth providers, including Microsoft Entra ID and AWS Cognito where appropriate. No customer may be required to use OTGR's sender domain or identity tenant.
+
+## Storage and background processing
+
+Ticket attachments do not yet have a provider-independent object-storage adapter. R2, S3-compatible storage and Azure Blob Storage are planned targets.
+
+Background jobs, schedules, retries and dead-letter handling do not yet have a provider abstraction. Do not couple future business workflows directly to Cloudflare Queues or Cron.
 
 ## Migration compatibility
 
-The Node adapter currently targets SQLite/libSQL compatibility with the existing migrations. PostgreSQL, MySQL and managed cloud database engines are not yet implemented. They must be added through explicit database adapters and dialect-aware migrations rather than by pretending the D1 SQL is portable.
+The existing migration set is SQLite/D1-oriented. The Node migration runner applies those migrations to libSQL. PostgreSQL, MySQL, Azure SQL and other SQL engines are not yet implemented. They must be added through explicit adapters and dialect-aware migrations rather than by pretending the existing SQL is portable.
 
 ## Security requirements for every deployment
 
 - Supply secrets through the host's secret manager, never source control.
-- Set APP_BASE_URL to the exact public HTTPS origin.
+- Set `APP_BASE_URL` to the exact public HTTPS origin.
 - Terminate TLS at the platform ingress or reverse proxy.
 - Keep the database private; do not expose it to the public internet.
 - Use a persistent, backed-up database.
@@ -67,16 +96,17 @@ The Node adapter currently targets SQLite/libSQL compatibility with the existing
 
 | Capability | Status |
 |---|---|
-| Cloudflare Worker + D1 runtime | Existing |
-| Node.js HTTP runtime adapter | Added |
-| Node.js libSQL/D1-compatible adapter | Added |
-| Container image definition | Added |
-| libSQL migration runner | Added |
-| PostgreSQL adapter | Not implemented |
-| Customer-selectable email providers | Not implemented |
-| Customer-configured OIDC/OAuth | Not implemented |
-| S3-compatible object storage adapter | Not implemented |
-| Queue/background-job adapters | Not implemented |
-| Azure/AWS deployment templates | Next deployment packaging stage |
+| Cloudflare Worker + D1 runtime | Implemented |
+| Node.js HTTP runtime adapter | Implemented |
+| Database provider registry (D1, libSQL) | Implemented |
+| Node.js libSQL/D1-compatible adapter | Implemented |
+| Container image definition | Implemented |
+| libSQL migration runner | Implemented |
+| PostgreSQL adapter and migrations | Not implemented |
+| Customer-selectable email providers / SMTP | Not implemented |
+| Customer-configured OIDC / Entra ID / Cognito | Not implemented |
+| S3-compatible / Azure Blob storage adapters | Not implemented |
+| Provider-independent jobs and schedules | Not implemented |
+| Azure/AWS deployment templates | Not implemented |
 
 This document deliberately distinguishes working adapters from future extension points.
