@@ -35,11 +35,12 @@ test("health endpoint is public and reveals only service status", async () => {
 });
 
 test("unauthenticated users receive sign-in while protected APIs fail closed", async () => {
-  const page = await worker.fetch(new Request("https://odysseus.example/"), {});
+  const noQueryDb = { prepare() { throw new Error("Unauthenticated request must not query the database"); }, batch() { throw new Error("Unauthenticated request must not write to the database"); } };
+  const page = await worker.fetch(new Request("https://odysseus.example/"), { DB: noQueryDb });
   assert.equal(page.status, 200);
   assert.match(await page.text(), /Welcome back/);
 
-  const response = await worker.fetch(new Request("https://odysseus.example/api/v1/tickets"), {});
+  const response = await worker.fetch(new Request("https://odysseus.example/api/v1/tickets"), { DB: noQueryDb });
   assert.equal(response.status, 401);
 });
 
