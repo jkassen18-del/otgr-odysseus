@@ -27,14 +27,17 @@ The existing Worker entry point and D1 binding remain supported. This is the OTG
 
 The Node HTTP adapter wraps the existing Fetch-standard application handler. The container can run on Azure Container Apps, Azure App Service (container), AWS ECS/Fargate, AWS App Runner, Kubernetes, or a customer's own VM/container platform.
 
-The Node runtime currently uses libSQL. Its adapter exposes the D1-compatible query surface required by the existing application. This is an initial portability bridge, not a claim that every SQL engine is supported.
+The Node runtime supports the existing libSQL path and now has PostgreSQL pool selection through `DATABASE_PROVIDER=postgres`. PostgreSQL wiring is not yet end-to-end supported: the current application queries and migration set remain SQLite-oriented. Keep PostgreSQL deployments disabled until the dialect-specific migration and real-engine integration phase is complete.
 
 ## Database provider boundary
 
-The provider registry lives in `src/adapters/database-provider.js`. It currently resolves two implemented providers:
+The provider registry lives in `src/adapters/database-provider.js`. It currently resolves three adapter implementations:
 
 - `d1` — validates and returns the Cloudflare D1 binding.
 - `libsql` — wraps a libSQL client using `createD1CompatibleDatabase`.
+- `postgres` — wraps a node-postgres Pool using `createPostgresDatabase`, including safe positional parameter conversion and transactional batches.
+
+The PostgreSQL adapter/runtime wiring is an implementation foundation only. The existing application SQL and migration set still contain SQLite-specific syntax, so a PostgreSQL deployment must not be treated as production-ready until the dialect-specific migration and full real-engine compatibility phase is complete.
 
 The application currently consumes the D1-compatible query contract: `prepare()`, bound statements, `first()`, `all()`, `run()` and `batch()`. The registry makes provider selection explicit and prevents an unknown provider from silently falling back to another database.
 
@@ -42,7 +45,7 @@ This is not yet a dialect-neutral repository layer. Existing SQL and migrations 
 
 ### PostgreSQL requirements before support can be claimed
 
-1. Define and test PostgreSQL-specific query execution and transaction semantics.
+1. Keep PostgreSQL-specific query execution and transaction semantics covered by unit and real-engine tests.
 2. Convert placeholders and result handling safely, without fragile global SQL replacement.
 3. Add a PostgreSQL migration set or a deliberate dialect-aware migration system.
 4. Cover differences in timestamps, booleans, JSON, collations, partial indexes, conflict handling and generated identifiers.
@@ -55,9 +58,12 @@ Azure Database for PostgreSQL and AWS RDS/Aurora PostgreSQL can be supported by 
 
 For the Node runtime:
 
-- `DATABASE_PROVIDER=libsql` — currently the only Node.js provider.
-- `DATABASE_URL` — libSQL URL. Use `file:/var/lib/odysseus/odysseus.db` for a persistent local volume or a remote libSQL/Turso URL.
-- `DATABASE_AUTH_TOKEN` — optional database authentication token.
+- `DATABASE_PROVIDER=libsql` (default) — existing libSQL provider.
+- `DATABASE_PROVIDER=postgres` — node-postgres pool adapter foundation; not production-ready until PostgreSQL migrations and query compatibility are complete.
+- `DATABASE_URL` — libSQL URL or PostgreSQL connection URI, according to the selected provider.
+- `DATABASE_AUTH_TOKEN` — optional libSQL authentication token.
+- PostgreSQL pool settings: `DATABASE_POOL_MAX`, `DATABASE_IDLE_TIMEOUT_MS`, `DATABASE_CONNECTION_TIMEOUT_MS`.
+- PostgreSQL TLS: `DATABASE_SSL=disable|require` (default `require` for PostgreSQL); when requiring TLS, certificate validation remains enabled unless explicitly set otherwise with `DATABASE_SSL_REJECT_UNAUTHORIZED=false`. Do not disable certificate validation in production.
 - `APP_BASE_URL` — canonical externally visible HTTPS origin.
 - `PORT` — optional HTTP listen port; defaults to 3000.
 
@@ -98,11 +104,12 @@ The existing migration set is SQLite/D1-oriented. The Node migration runner appl
 |---|---|
 | Cloudflare Worker + D1 runtime | Implemented |
 | Node.js HTTP runtime adapter | Implemented |
-| Database provider registry (D1, libSQL) | Implemented |
+| Database provider registry (D1, libSQL, PostgreSQL adapter foundation) | Implemented |
 | Node.js libSQL/D1-compatible adapter | Implemented |
+| Node.js PostgreSQL pool adapter and configuration | Implemented — query/migration compatibility pending |
 | Container image definition | Implemented |
 | libSQL migration runner | Implemented |
-| PostgreSQL adapter and migrations | Not implemented |
+| PostgreSQL dialect-specific migrations and full application query compatibility | Not implemented |
 | Customer-selectable email providers / SMTP | Not implemented |
 | Customer-configured OIDC / Entra ID / Cognito | Not implemented |
 | S3-compatible / Azure Blob storage adapters | Not implemented |
