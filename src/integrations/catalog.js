@@ -94,7 +94,7 @@ export function isSafeWebhookUrl(value) {
   const host = url.hostname.toLowerCase();
   if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return false;
   if (/^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)) return false;
-  if (host === "::1" || host.startsWith("[fc") || host.startsWith("[fd") || host.startsWith("[fe80:")) return false;
+  if (host.startsWith("[" ) || host.includes(":")) return false;
   return true;
 }
 
