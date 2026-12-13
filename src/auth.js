@@ -625,9 +625,7 @@ export async function handleAuthRequest(request, env) {
     const displayName = existingUser?.display_name || body.display_name.trim();
     const verifier = needsCredential ? await createPasswordVerifier(body.password) : null;
     const now = new Date().toISOString();
-    const marker = now;
-    const marker = new Date().toISOString() + ":" + crypto.randomUUID();
-    const now = new Date().toISOString();
+    const marker = now + ":" + crypto.randomUUID();
     const sessionId = crypto.randomUUID();
     const sessionToken = createOpaqueToken();
     const sessionHash = await hashOpaqueToken(sessionToken);
