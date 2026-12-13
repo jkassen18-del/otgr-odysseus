@@ -181,3 +181,45 @@ test("session resolution returns the server-side active workspace", async () => 
   const request = new Request(origin, { headers: { cookie: "__Host-odysseus_session=" + token } });
   assert.deepEqual(await resolveSessionMember(request, { DB: db }), expected);
 });
+
+test("email verification atomically establishes the first workspace session", async () => {
+  const token = createOpaqueToken();
+  const challengeId = crypto.randomUUID();
+  const tokenHash = await hashOpaqueToken(token);
+  const challenge = {
+    challenge_id: challengeId,
+    email: "verified@example.com",
+    token_hash: tokenHash,
+    expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    consumed_at: null,
+    attempts: 0,
+    display_name: "Verified User",
+    organization_name: "Verified Org",
+    organization_slug: "verified-org",
+    password_hash: "hash",
+    password_salt: "salt",
+    password_iterations: 310000
+  };
+  const db = mockDb({
+    first(sql) {
+      if (sql.startsWith("SELECT blocked_until")) return null;
+      if (sql.startsWith("INSERT INTO auth_rate_limits")) return { attempt_count: 1, blocked_until: null };
+      if (sql.includes("FROM auth_challenges c JOIN signup_intents")) return challenge;
+      return null;
+    },
+    batch(statements) {
+      if (statements.length === 3) return statements.map(() => ({ meta: { changes: 0 } }));
+      assert.equal(statements.length, 7);
+      assert.match(statements[0].sql, /UPDATE auth_challenges SET consumed_at/);
+      assert.match(statements[6].sql, /DELETE FROM auth_challenges/);
+      return statements.map((_, index) => ({ meta: { changes: [1, 1, 1, 1, 1, 1, 1][index] } }));
+    }
+  });
+  const response = await handleAuthRequest(authRequest("/api/v1/auth/verify-email", {
+    challenge_id: challengeId,
+    token
+  }), { DB: db });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).verified, true);
+  assert.match(response.headers.get("set-cookie"), /__Host-odysseus_session=/);
+});
