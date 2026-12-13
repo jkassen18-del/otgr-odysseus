@@ -1,3 +1,10 @@
+const ACCESS_HEADER = "cf-access-jwt-assertion";
+const MAX_BODY_BYTES = 16 * 1024;
+const VALID_PRIORITIES = new Set(["low", "normal", "high", "urgent"]);
+const VALID_STATUSES = new Set(["open", "in_progress", "waiting", "resolved", "closed"]);
+let cachedJwks;
+let cachedJwksAt = 0;
+
 const APP_HTML = `<!doctype html>
 <html lang="en">
 <head>
