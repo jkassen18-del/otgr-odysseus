@@ -31,7 +31,7 @@ jobs:
         run: npm run build
       - name: Check for accidentally committed credentials
         run: |
-          ! grep -RInE '(-----BEGIN (RSA|OPENSSH|EC) PRIVATE KEY-----|[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{40,})' --exclude-dir=.git --exclude-dir=node_modules --exclude='*.md' .
+          ! grep -RInE '(-----BEGIN (RSA|OPENSSH|EC) PRIVATE KEY-----|[A-Za-z0-9_-]{40,}\\.[A-Za-z0-9_-]{40,}\\.[A-Za-z0-9_-]{40,})' --exclude-dir=.git --exclude-dir=node_modules --exclude='*.md' .
 
   test:
     name: Test
@@ -65,23 +65,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          latest="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\\.[0-9]+\\.[0-9]+
-            major="${BASH_REMATCH[1]}"
-            minor="${BASH_REMATCH[2]}"
-            patch="${BASH_REMATCH[3]}"
-            tag="v${major}.${minor}.$((10#$patch + 1))"
-          else
-            echo "Latest release tag '$latest' is not semantic version vMAJOR.MINOR.PATCH." >&2
-            exit 1
-          fi
-          archive="odysseus-$tag-source.tar.gz"
-          git archive --format=tar.gz --prefix="odysseus-$tag/" "$GITHUB_SHA" > "$archive"
-          gh release create "$tag" "$archive" \
-            --target "$GITHUB_SHA" \
-            --title "Odysseus $tag" \
-            --generate-notes
-          echo "Created release $tag from $GITHUB_SHA"
- | sed -n '1p' || true)"
+          latest="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\\.[0-9]+\\.[0-9]+$' | sed -n '1p' || true)"
           if [[ -z "$latest" ]]; then
             version="$(node -p "require('./package.json').version")"
             if [[ ! "$version" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then
@@ -95,7 +79,7 @@ jobs:
             patch="${BASH_REMATCH[3]}"
             tag="v${major}.${minor}.$((10#$patch + 1))"
           else
-            echo "Latest release tag '$latest' is not semantic version vMAJOR.MINOR.PATCH." >&2
+            echo "Latest semantic release tag '$latest' is invalid." >&2
             exit 1
           fi
           archive="odysseus-$tag-source.tar.gz"
