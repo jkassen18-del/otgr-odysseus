@@ -2,25 +2,26 @@
 
 **Odysseus** is the ticketing and service-management product from **Off the Ground Running (OTGR)**. It is being built as a secure, multi-tenant workspace for teams to manage customer requests and service operations.
 
-The initial foundation uses Cloudflare Workers for the application/API and Cloudflare D1 for relational data. The interface combines Linear's operational density with Vercel's precise, high-contrast developer aesthetic. The adopted tokens, component rules and implementation constraints are documented in [Odysseus Interface System](docs/design-system.md).
+Odysseus is designed as a customer-operated, multi-tenant service-management product. Cloudflare Workers + D1 remain the OTGR development path, while a Node.js container runtime is being added for deployment on customer-selected infrastructure. The interface combines Linear's operational density with Vercel's precise, high-contrast developer aesthetic. The adopted tokens, component rules and implementation constraints are documented in [Odysseus Interface System](docs/design-system.md).
 
 ## Current foundation
 
-- Cloudflare Worker application with a responsive service dashboard.
+- Cloudflare Worker runtime for OTGR development and a portable Node.js container runtime for customer-managed hosting.
 - Existing Cloudflare Access JWT verification and membership-based sign-in (temporary compatibility path).
 - Tenant-scoped ticket reads and writes.
 - D1 schema for organizations, users, memberships, customers, tickets, events and comments.
 - Email-verified organization registration, password sign-in, hashed server-side sessions and workspace switching, with Cloudflare Access retained as a compatibility path.
 - Additive identity schema for invitations, passwordless sign-in, password reset, custom roles and rate-limit state; those flows remain staged for subsequent implementation.
 - Ticket creation with validation, role checks and an audit event.
-- Separate staging and production Workers and D1 databases.
+- Separate OTGR staging and production Workers and D1 databases; customer installations own their runtime, database, domain and secrets.
 - Pull-request build and test gates, post-merge build and test, automatic versioned GitHub releases, and manually reviewed environment deployments.
 - Security headers, prepared SQL statements, bounded request payloads and same-origin checks.
 
 ## Stack
 
-- Cloudflare Workers runtime
-- Cloudflare D1 (SQLite)
+- Standard Fetch API application core
+- Cloudflare Workers + D1 runtime (OTGR development)
+- Node.js 22 container runtime + libSQL adapter (portable hosting)
 - JavaScript ES modules
 - Node.js 22 for local checks
 - Wrangler 4.135.0 for local development and deployment
@@ -30,6 +31,8 @@ The runtime application has no third-party JavaScript dependencies at this stage
 ## Local development
 
 Prerequisite: Node.js 22.
+
+Install the dependencies with `npm install`.
 
 1. Start the local Worker and D1 emulator:
 
@@ -44,6 +47,8 @@ Prerequisite: Node.js 22.
    `npm run check`
    `npm test`
    `npm run build`
+
+For a Node.js container, set `DATABASE_URL` and run `npm run migrate:libsql` before `npm start`. Use a persistent database volume or a remote libSQL database. See [Platform Architecture](docs/platform-architecture.md) for the current runtime and provider boundaries.
 
 Standalone registration and password sign-in are available when Resend is configured. Existing Cloudflare Access authentication remains as a compatibility fallback. Apply migrations locally before testing; public email flows require `RESEND_API_KEY`, `AUTH_EMAIL_FROM` and `APP_BASE_URL`. See the deployment, security and identity documents before configuring identity.
 
