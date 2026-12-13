@@ -2,19 +2,46 @@
 
 ## Trust boundaries
 
-1. Cloudflare Access authenticates the person at the edge.
-2. The Worker verifies the Access JWT cryptographically and checks issuer, audience, expiry and identity.
-3. The Worker resolves the verified email to an active workspace membership.
-4. Every tenant-owned D1 query includes the server-derived organization ID.
-5. D1 composite foreign keys prevent cross-organization ticket/customer/event references.
+1. The Worker authenticates a person using a valid Odysseus session or, during migration, a cryptographically verified Cloudflare Access JWT.
+2. The Worker resolves the user and active organization from server-side identity/session state.
+3. The Worker verifies an active membership and resolves permissions from server-side records.
+4. Every tenant-owned D1 query includes the resolved organization ID.
+5. D1 composite foreign keys prevent cross-organization ticket/customer/event references where defined.
+6. The browser never supplies a trusted user ID, organization ID, role or ownership decision.
 
-The browser never supplies a trusted user ID, organization ID, role or ownership decision.
+## Current authentication state
 
-## Current controls
+The deployed application currently uses Cloudflare Access JWT verification and membership lookup. The additive identity schema in migration `0002_identity_multitenancy.sql` is groundwork only: standalone password/passwordless authentication, public registration and invitation routes are not yet enabled.
+
+Cloudflare Access must remain available for the existing OTGR workspace until the new authentication path has passed staging verification. Ordinary users must not be required to belong to the owner's Cloudflare Access tenant once the migration is complete. Infrastructure-only Access policies may remain separate.
+
+## Identity controls required before enabling standalone authentication
+
+- Store salted password verifiers and KDF parameters; never store plaintext passwords.
+- Store only hashes of opaque session tokens and email challenge tokens.
+- Use Secure, HttpOnly, SameSite cookies with bounded expiry and server-side revocation.
+- Enforce strict origin/CSRF checks on cookie-authenticated state-changing requests.
+- Make email challenges purpose-bound, short-lived, single-use and attempt-limited.
+- Apply rate limits to login, registration, passwordless requests, verification and password reset. Do not reveal account existence in passwordless request responses.
+- Require verified email ownership before creating an active membership or accepting an invitation.
+- Bind invitation acceptance to the verified invitee email, organization and allowed role.
+- Rotate/revoke sessions after password changes, resets and security-sensitive membership changes.
+- Do not log passwords, session tokens, one-time codes or full authentication request bodies.
+
+## Tenant authorization invariants
+
+- Resolve identity and active organization on the server for every request.
+- Confirm active membership for the selected organization on every workspace switch and request.
+- Derive permissions from membership and organization-owned role records; do not trust role values sent by the client.
+- Scope every tenant-owned read and write by the resolved organization ID.
+- Use composite foreign keys for tenant-owned relationships wherever practical.
+- Keep customer-facing identities and public comments separate from internal memberships and internal comments.
+- Never rely on hidden UI controls as an authorization boundary.
+
+## Existing application controls
 
 - Cloudflare Access JWT verification using the Access JWKS endpoint and RS256.
 - Explicit audience, issuer, expiry and not-before validation.
-- No self-service account creation.
 - Server-side membership and role checks.
 - Tenant-scoped ticket reads and writes.
 - Prepared SQL statements for request-derived values.
@@ -27,19 +54,17 @@ The browser never supplies a trusted user ID, organization ID, role or ownership
 
 ## Roles
 
-- owner, admin and agent may create tickets.
-- viewer is read-only.
-- Every role is restricted to records belonging to its active workspace.
+- Existing built-in roles: owner, admin, agent and viewer.
+- Existing behavior: owner/admin/agent may create tickets; viewer is read-only.
+- Custom roles and granular permission enforcement are schema foundations only and must not be presented as operational until the Worker authorization layer and tests are implemented.
 
-## Before broad production use
+## Rollout and verification
 
-- Add Cloudflare WAF and rate-limiting rules for authentication and write endpoints.
-- Add audit retention/export controls and operational alerting.
-- Add invitation and membership administration with owner-only authorization.
-- Add automated security scanning, SBOM/provenance and integration tests against disposable D1.
-- Review CSP if external scripts, fonts or assets are introduced.
-- Add explicit user selection and authorization rules before supporting multiple workspace memberships.
-- Add CSRF tokens if authentication moves from Access's injected assertion header to cookie-based sessions.
-- Establish backup and restore drills for production D1.
+1. Apply additive migrations to local or disposable D1 and verify existing seeded Access membership behavior.
+2. Implement and test session/password/email challenge services and auth endpoints.
+3. Implement invitations, multi-membership workspace switching and permission checks.
+4. Verify cross-organization isolation, expiry, replay prevention, CSRF/origin enforcement and rate limits.
+5. Enable the new path in staging only after provider delivery and security tests pass.
+6. Remove Cloudflare Access as a prerequisite for ordinary user routes only after successful staging validation and explicit rollout approval.
 
-The foundation fails closed when Access configuration, signing keys or membership records are missing.
+Production migrations, deployments, credential changes and infrastructure changes require explicit approval. Worker rollback does not reverse D1 schema changes; use additive expand/contract migrations and verify rollback compatibility.
