@@ -49,6 +49,6 @@ Spacing follows a 4px rhythm. Controls use compact 32–36px heights; small surf
 - Do not introduce remote fonts, icon CDNs, a frontend framework or a build pipeline for visual changes.
 - Do not represent unimplemented navigation destinations as working features.
 - Ticket metrics and filters currently reflect the latest 50 tickets returned by the existing API. They are not tenant-wide aggregate analytics.
-- The UI change does not add ticket detail, customer management, reporting, assignment or status mutation APIs.
+- Ticket detail is opened from the ticket table and includes status/priority updates, workspace-member assignment, conversation comments, internal notes and activity history. Viewers remain read-only and cannot see internal notes.
 ## Reference material
 The Linear and Vercel design-system examples are maintained by Steve Scargall in [sscargal/ClaudeDesignSystems](https://github.com/sscargal/ClaudeDesignSystems). This document records the subset adopted for Odysseus and the product-specific adaptations above. Refer to the source repository for its complete component catalogues, token files and generation prompts.
