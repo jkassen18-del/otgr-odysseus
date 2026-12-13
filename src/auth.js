@@ -219,11 +219,11 @@ export async function handleAuthRequest(request, env) {
     if (await consumeRateLimit(env, "register", email, request, 3)) {
       return problem(429, "Too many attempts", "Wait before trying to register again.", { "retry-after": "900" });
     }
-    const existingUser = await env.DB.prepare("SELECT id FROM users WHERE email = ? COLLATE NOCASE").bind(email).first();
+    const existingUser = await env.DB.prepare("SELECT id FROM users WHERE lower(email) = lower(?)").bind(email).first();
     if (existingUser) return json({ accepted: true, message: "If this address can be registered, a verification email will be sent." }, 202);
-    const existingOrganization = await env.DB.prepare("SELECT id FROM organizations WHERE slug = ? COLLATE NOCASE").bind(slug).first();
+    const existingOrganization = await env.DB.prepare("SELECT id FROM organizations WHERE lower(slug) = lower(?)").bind(slug).first();
     if (existingOrganization) return problem(409, "Organization unavailable", "Choose a different organization name or slug.");
-    const pendingSlug = await env.DB.prepare("SELECT id FROM signup_intents WHERE organization_slug = ? COLLATE NOCASE AND email <> ? COLLATE NOCASE AND consumed_at IS NULL AND expires_at > ? LIMIT 1")
+    const pendingSlug = await env.DB.prepare("SELECT id FROM signup_intents WHERE organization_lower(slug) = lower(?) AND lower(email) <> lower(?) AND consumed_at IS NULL AND expires_at > ? LIMIT 1")
       .bind(slug, email, new Date().toISOString()).first();
     if (pendingSlug) return problem(409, "Organization unavailable", "A registration is already using this workspace address. Choose another slug or retry later.");
 
@@ -239,8 +239,8 @@ export async function handleAuthRequest(request, env) {
       await env.DB.batch([
       env.DB.prepare("DELETE FROM signup_intents WHERE expires_at <= ?").bind(nowIso),
       env.DB.prepare("DELETE FROM auth_challenges WHERE expires_at <= ?").bind(nowIso),
-      env.DB.prepare("DELETE FROM signup_intents WHERE email = ? COLLATE NOCASE AND consumed_at IS NULL").bind(email),
-      env.DB.prepare("DELETE FROM auth_challenges WHERE email = ? COLLATE NOCASE AND purpose = 'verify_email' AND consumed_at IS NULL").bind(email),
+      env.DB.prepare("DELETE FROM signup_intents WHERE lower(email) = lower(?) AND consumed_at IS NULL").bind(email),
+      env.DB.prepare("DELETE FROM auth_challenges WHERE lower(email) = lower(?) AND purpose = 'verify_email' AND consumed_at IS NULL").bind(email),
       env.DB.prepare("INSERT INTO auth_challenges (id, email, purpose, token_hash, expires_at) VALUES (?, ?, 'verify_email', ?, ?)").bind(challengeId, email, tokenHash, expiresAt),
       env.DB.prepare("INSERT INTO signup_intents (id, email, display_name, organization_name, organization_slug, password_hash, password_salt, password_iterations, challenge_id, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(intentId, email, body.display_name.trim(), body.organization_name.trim(), slug, verifier.hash, verifier.salt, verifier.iterations, challengeId, expiresAt)
       ]);
@@ -332,7 +332,7 @@ export async function handleAuthRequest(request, env) {
     }
     const account = await env.DB.prepare(
       "SELECT u.id AS user_id, u.email_verified_at, c.password_hash, c.password_salt, c.password_iterations " +
-      "FROM users u JOIN auth_credentials c ON c.user_id = u.id WHERE u.email = ? COLLATE NOCASE LIMIT 1"
+      "FROM users u JOIN auth_credentials c ON c.user_id = u.id WHERE lower(u.email) = lower(?) LIMIT 1"
     ).bind(email).first();
     const verifier = account ? {
       algorithm: "PBKDF2-SHA-256",
@@ -362,7 +362,7 @@ export async function handleAuthRequest(request, env) {
     const account = await env.DB.prepare(
       "SELECT u.id AS user_id FROM users u JOIN auth_credentials c ON c.user_id = u.id " +
       "JOIN memberships m ON m.user_id = u.id AND m.status = 'active' " +
-      "WHERE u.email = ? COLLATE NOCASE AND u.email_verified_at IS NOT NULL LIMIT 1"
+      "WHERE lower(u.email) = lower(?) AND u.email_verified_at IS NOT NULL LIMIT 1"
     ).bind(email).first();
     if (account) {
       const challengeId = crypto.randomUUID();
@@ -442,7 +442,7 @@ export async function handleAuthRequest(request, env) {
     }
     const account = await env.DB.prepare(
       "SELECT u.id AS user_id FROM users u JOIN auth_credentials c ON c.user_id = u.id " +
-      "WHERE u.email = ? COLLATE NOCASE AND u.email_verified_at IS NOT NULL LIMIT 1"
+      "WHERE lower(u.email) = lower(?) AND u.email_verified_at IS NOT NULL LIMIT 1"
     ).bind(email).first();
     if (account) {
       const challengeId = crypto.randomUUID();
@@ -525,7 +525,7 @@ export async function handleAuthRequest(request, env) {
     }
     const existingMembership = await env.DB.prepare(
       "SELECT m.id FROM memberships m JOIN users u ON u.id = m.user_id " +
-      "WHERE m.organization_id = ? AND u.email = ? COLLATE NOCASE AND m.status = 'active' LIMIT 1"
+      "WHERE m.organization_id = ? AND lower(u.email) = lower(?) AND m.status = 'active' LIMIT 1"
     ).bind(member.organization_id, email).first();
     if (existingMembership) return problem(409, "Already a member", "This person already has an active workspace membership.");
 
@@ -603,7 +603,7 @@ export async function handleAuthRequest(request, env) {
       return problem(429, "Too many attempts", "Wait before trying to accept this invitation again.", { "retry-after": "900" });
     }
     const existingUser = await env.DB.prepare(
-      "SELECT id, display_name, email_verified_at FROM users WHERE email = ? COLLATE NOCASE LIMIT 1"
+      "SELECT id, display_name, email_verified_at FROM users WHERE lower(email) = lower(?) LIMIT 1"
     ).bind(invitation.email).first();
     if (existingUser && !existingUser.email_verified_at) {
       return problem(409, "Email verification required", "This email already has an unverified account. Verify that account before accepting the invitation.");
@@ -635,7 +635,7 @@ export async function handleAuthRequest(request, env) {
       results = await env.DB.batch([
         env.DB.prepare("UPDATE organization_invitations SET accepted_at = ? WHERE id = ? AND token_hash = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ?")
           .bind(marker, invitation.id, tokenHash, now),
-        env.DB.prepare("INSERT INTO users (id, email, display_name, email_verified_at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM organization_invitations WHERE id = ? AND accepted_at = ?) AND NOT EXISTS (SELECT 1 FROM users WHERE email = ? COLLATE NOCASE)")
+        env.DB.prepare("INSERT INTO users (id, email, display_name, email_verified_at) SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM organization_invitations WHERE id = ? AND accepted_at = ?) AND NOT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower(?))")
           .bind(userId, invitation.email, displayName, now, invitation.id, marker, invitation.email),
         env.DB.prepare("INSERT INTO auth_credentials (user_id, password_hash, password_salt, password_iterations) SELECT ?, ?, ?, ? WHERE ? = 1 AND EXISTS (SELECT 1 FROM users WHERE id = ?) AND EXISTS (SELECT 1 FROM organization_invitations WHERE id = ? AND accepted_at = ?) AND NOT EXISTS (SELECT 1 FROM auth_credentials WHERE user_id = ?)")
           .bind(userId, verifier?.hash || "", verifier?.salt || "", verifier?.iterations || 310000, needsCredential ? 1 : 0, userId, invitation.id, marker, userId),
