@@ -16,6 +16,10 @@
       "name": "odysseus-staging",
       "workers_dev": true,
       "routes": [{ "pattern": "staging-odysseus.offthegroundrunning.co.za", "custom_domain": true }],
+      "vars": {
+        "ACCESS_TEAM_DOMAIN": "staging-infragrid.cloudflareaccess.com",
+        "ACCESS_AUD": "921c8e05960d4781bb6d0b24a63d26621cc85be8a8259f15c84aa7319f2a5f65"
+      },
       "d1_databases": [{
         "binding": "DB",
         "database_name": "odysseus-staging",
