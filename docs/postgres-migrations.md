@@ -39,10 +39,10 @@ Use `DATABASE_SSL=disable` only for local development or an explicitly trusted p
 5. Run `npm run check`, `npm test` and `npm run test:postgres`.
 6. Review the generated schema diff and CI results. Independent QA must sign off before merge.
 
-The CI integration suite runs against PostgreSQL 16 (minimum supported) and PostgreSQL 18 (current supported) using disposable service databases. It checks fresh creation, upgrading an installation that has applied the first two migrations, repeatability, case-insensitive email uniqueness and tenant-boundary foreign keys.
+The CI integration suite runs against PostgreSQL 16 (minimum supported) and PostgreSQL 18 (current supported) using disposable service databases. It checks fresh creation, upgrading an installation that has applied migrations 0001–0004, ticket-counter backfill, repeatability, case-insensitive email uniqueness and tenant-boundary foreign keys. The application integration suite also exercises login/rate limiting, workspace switching, tenant-scoped ticket/customer/report queries, boolean internal comments, concurrent ticket numbering, invitation acceptance/revocation and the Node.js runtime.
 
 ## Existing installations and production safety
 
 This phase creates a PostgreSQL schema from scratch and tests migration upgrades within that PostgreSQL history. It does not copy records from D1/libSQL, infer a customer's source database, or migrate production data. Existing SQLite/libSQL installations require a separately designed, explicitly approved data-transfer process with validation and rollback planning.
 
-PostgreSQL is not yet an enabled production deployment target. The next phase (OFF-19) must port the application's SQLite-specific query syntax and run the complete authentication, ticketing, authorization and tenant-isolation suite against a real PostgreSQL service before PostgreSQL support can be claimed.
+PostgreSQL is not yet an enabled production deployment target. The application query portability and real-workflow phase (OFF-19) is in progress on a branch stacked on the OFF-18 migration PR. PostgreSQL must remain a non-production target until that work passes independent QA and the PR stack is merged.
