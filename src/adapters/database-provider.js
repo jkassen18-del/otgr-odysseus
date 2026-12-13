@@ -1,6 +1,7 @@
 import { createD1CompatibleDatabase } from "./libsql-d1.js";
+import { createPostgresDatabase } from "./postgres-d1.js";
 
-const SUPPORTED_DATABASE_PROVIDERS = Object.freeze(["d1", "libsql"]);
+const SUPPORTED_DATABASE_PROVIDERS = Object.freeze(["d1", "libsql", "postgres"]);
 
 function assertD1CompatibleDatabase(database, provider) {
   if (!database || typeof database.prepare !== "function" || typeof database.batch !== "function") {
@@ -26,6 +27,10 @@ export function createDatabaseProvider({ provider, binding, client } = {}) {
 
   if (provider === "d1") {
     return assertD1CompatibleDatabase(binding, provider);
+  }
+
+  if (provider === "postgres") {
+    return createPostgresDatabase(client);
   }
 
   if (!client) {
