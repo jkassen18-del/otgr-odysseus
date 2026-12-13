@@ -99,7 +99,15 @@ The sender domain must have provider-required SPF/DKIM configuration. Do not ena
 | `POST /api/v1/auth/passwordless/request` | Request a non-enumerating, short-lived sign-in link. |
 | `POST /api/v1/auth/passwordless/verify` | Consume a one-time sign-in challenge and issue a session. |
 | `POST /api/v1/auth/password-reset/request` | Request a non-enumerating password reset link. |
-| `POST /api/v1/auth/password-reset/verify` | Replace the password verifier and revoke existing sessions. |\n| `POST /api/v1/auth/logout` | Revoke the current session and clear the browser cookie. |\n| `GET /api/v1/workspaces` | List active memberships for the authenticated user. |\n| `POST /api/v1/workspaces/active` | Switch the session to an organization where the user has an active membership. |\n\nThe registration flow returns a service error until Resend and the canonical application origin are configured. It returns a generic accepted response for an already-registered email address. Existing Access-only users do not yet have a password-claim flow; keep Access compatibility enabled for those accounts until that flow is implemented. Authentication POSTs require an exact `Origin` match, and login/registration/verification attempts are rate-limited using hashed keys.\n
+| `POST /api/v1/auth/password-reset/verify` | Replace the password verifier and revoke existing sessions. |
+| `GET /api/v1/auth/invitations` | List invitations for the active workspace (owner/admin only). |
+| `POST /api/v1/auth/invitations` | Create and email a role-constrained workspace invitation. |
+| `POST /api/v1/auth/invitations/accept` | Accept an email-bound invitation and create or join the user account. |
+| `POST /api/v1/auth/invitations/revoke` | Revoke a pending workspace invitation (owner/admin only). |
+| `POST /api/v1/auth/passwordless/request` | Request a non-enumerating, short-lived sign-in link. |
+| `POST /api/v1/auth/passwordless/verify` | Consume a one-time sign-in challenge and issue a session. |
+| `POST /api/v1/auth/password-reset/request` | Request a non-enumerating password reset link. |
+| `POST /api/v1/auth/password-reset/verify` | Replace the password verifier and revoke existing sessions. |\n| `POST /api/v1/auth/logout` | Revoke the current session and clear the browser cookie. |\n| `GET /api/v1/workspaces` | List active memberships for the authenticated user. |\n| `POST /api/v1/workspaces/active` | Switch the session to an organization where the user has an active membership. |\n\nThe registration flow returns a service error until transactional email and the canonical application origin are configured. It returns a generic accepted response for an already-registered email address. Existing Access-only users do not yet have a password-claim flow; keep Access compatibility enabled for those accounts until that flow is implemented. Authentication POSTs require an exact `Origin` match, and login/registration/verification attempts are rate-limited using hashed keys.\n
 
 ## Cloudflare runtime gate
 
