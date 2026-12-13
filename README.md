@@ -10,7 +10,8 @@ The initial foundation uses Cloudflare Workers for the application/API and Cloud
 - Existing Cloudflare Access JWT verification and membership-based sign-in (temporary compatibility path).
 - Tenant-scoped ticket reads and writes.
 - D1 schema for organizations, users, memberships, customers, tickets, events and comments.
-- Additive identity foundation for password credentials, hashed sessions, email challenges, signup intents, organization invitations, custom roles and rate-limit state.
+- Email-verified organization registration, password sign-in, hashed server-side sessions and workspace switching, with Cloudflare Access retained as a compatibility path.
+- Additive identity schema for invitations, passwordless sign-in, password reset, custom roles and rate-limit state; those flows remain staged for subsequent implementation.
 - Ticket creation with validation, role checks and an audit event.
 - Separate staging and production Workers and D1 databases.
 - GitHub Actions for pull-request validation, staging deployment and manually approved production deployment.
@@ -43,7 +44,7 @@ Prerequisite: Node.js 22.
    npm run check
    npm test
 
-The current application routes still require Cloudflare Access configuration and a seeded local workspace membership. The new identity migration is schema groundwork only; standalone sign-in and public registration are not enabled yet. See the deployment, security and identity documents before configuring identity.
+Standalone registration and password sign-in are available when Resend is configured. Existing Cloudflare Access authentication remains as a compatibility fallback. Apply migrations locally before testing; public email flows require `RESEND_API_KEY`, `AUTH_EMAIL_FROM` and `APP_BASE_URL`. See the deployment, security and identity documents before configuring identity.
 
 ## Deployment
 
