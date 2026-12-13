@@ -194,6 +194,8 @@ export async function handleAuthRequest(request, env) {
     const expiredMarker = new Date(now.getTime() - 1).toISOString();
     try {
       await env.DB.batch([
+      env.DB.prepare("UPDATE signup_intents SET consumed_at = ? WHERE consumed_at IS NULL AND expires_at <= ?").bind(expiredMarker, nowIso),
+      env.DB.prepare("UPDATE auth_challenges SET consumed_at = ? WHERE consumed_at IS NULL AND expires_at <= ?").bind(expiredMarker, nowIso),
       env.DB.prepare("UPDATE signup_intents SET consumed_at = ? WHERE email = ? COLLATE NOCASE AND consumed_at IS NULL").bind(expiredMarker, email),
       env.DB.prepare("UPDATE auth_challenges SET consumed_at = ? WHERE email = ? COLLATE NOCASE AND purpose = 'verify_email' AND consumed_at IS NULL").bind(expiredMarker, email),
       env.DB.prepare("INSERT INTO auth_challenges (id, email, purpose, token_hash, expires_at) VALUES (?, ?, 'verify_email', ?, ?)").bind(challengeId, email, tokenHash, expiresAt),
