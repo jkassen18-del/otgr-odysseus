@@ -409,6 +409,142 @@ async function api(request, env, member) {
     ]);
     return json({ data: { total: totals?.total || 0, open: totals?.open || 0, resolved: totals?.resolved || 0, urgent: totals?.urgent || 0, by_status: statuses.results || [], by_priority: priorities.results || [] } });
   }
+
+  if (url.pathname === "/api/v1/assignees" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      "SELECT u.id, u.display_name, u.email, m.role FROM memberships m " +
+      "JOIN users u ON u.id = m.user_id WHERE m.organization_id = ? AND m.status = 'active' " +
+      "ORDER BY u.display_name COLLATE NOCASE ASC LIMIT 200"
+    ).bind(member.organization_id).all();
+    return json({ data: result.results || [] });
+  }
+
+  const ticketDetailMatch = url.pathname.match(/^\/api\/v1\/tickets\/([A-Za-z0-9-]{1,64})$/);
+  const ticketCommentMatch = url.pathname.match(/^\/api\/v1\/tickets\/([A-Za-z0-9-]{1,64})\/comments$/);
+
+  if (ticketDetailMatch && request.method === "GET") {
+    const ticketId = ticketDetailMatch[1];
+    const ticket = await env.DB.prepare(
+      "SELECT t.id, t.ticket_number, t.title, t.description, t.status, t.priority, t.customer_id, " +
+      "t.assigned_to, t.created_by, t.created_at, t.updated_at, c.name AS customer_name, " +
+      "assignee.display_name AS assignee_name, creator.display_name AS creator_name " +
+      "FROM tickets t LEFT JOIN customers c ON c.id = t.customer_id AND c.organization_id = t.organization_id " +
+      "LEFT JOIN users assignee ON assignee.id = t.assigned_to " +
+      "LEFT JOIN users creator ON creator.id = t.created_by " +
+      "WHERE t.id = ? AND t.organization_id = ? LIMIT 1"
+    ).bind(ticketId, member.organization_id).first();
+    if (!ticket) return problem(404, "Ticket not found", "This ticket does not exist in the active workspace.");
+    const canSeeInternal = member.role !== "viewer" ? 1 : 0;
+    const [events, comments] = await Promise.all([
+      env.DB.prepare(
+        "SELECT id, actor_user_id, event_type, event_data, created_at FROM ticket_events " +
+        "WHERE ticket_id = ? AND organization_id = ? ORDER BY created_at ASC LIMIT 200"
+      ).bind(ticketId, member.organization_id).all(),
+      env.DB.prepare(
+        "SELECT c.id, c.body, c.is_internal, c.created_at, u.display_name AS author_name " +
+        "FROM ticket_comments c JOIN users u ON u.id = c.author_user_id " +
+        "WHERE c.ticket_id = ? AND c.organization_id = ? AND (? = 1 OR c.is_internal = 0) " +
+        "ORDER BY c.created_at ASC LIMIT 200"
+      ).bind(ticketId, member.organization_id, canSeeInternal).all()
+    ]);
+    return json({ data: { ...ticket, events: events.results || [], comments: comments.results || [] } });
+  }
+
+  if (ticketDetailMatch && request.method === "PATCH") {
+    if (!isSameOrigin(request)) return problem(403, "Cross-origin request blocked", "Requests must originate from this Odysseus workspace.");
+    if (member.role === "viewer") return problem(403, "Insufficient permissions", "Workspace viewers cannot update tickets.");
+    if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return problem(415, "Unsupported media type", "Send ticket changes as application/json.");
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return problem(413, "Payload too large", "Ticket changes are limited to 16 KB.");
+    let payload;
+    try { payload = JSON.parse(raw); } catch { return problem(400, "Invalid JSON", "The request body must contain valid JSON."); }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return problem(400, "Invalid update", "A JSON object is required.");
+    const allowed = new Set(["status", "priority", "assigned_to", "customer_id"]);
+    if (Object.keys(payload).some((key) => !allowed.has(key))) return problem(400, "Invalid update", "Only status, priority, assignee and customer can be changed.");
+    const changes = {};
+    if (Object.prototype.hasOwnProperty.call(payload, "status")) {
+      if (!VALID_STATUSES.has(payload.status)) return problem(400, "Invalid status", "The requested ticket status is not supported.");
+      changes.status = payload.status;
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, "priority")) {
+      if (!VALID_PRIORITIES.has(payload.priority)) return problem(400, "Invalid priority", "The requested ticket priority is not supported.");
+      changes.priority = payload.priority;
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, "assigned_to")) {
+      if (payload.assigned_to !== null && (typeof payload.assigned_to !== "string" || payload.assigned_to.length > 64)) {
+        return problem(400, "Invalid assignee", "Choose a valid workspace member.");
+      }
+      if (payload.assigned_to) {
+        const assignee = await env.DB.prepare(
+          "SELECT id FROM memberships WHERE organization_id = ? AND user_id = ? AND status = 'active' LIMIT 1"
+        ).bind(member.organization_id, payload.assigned_to).first();
+        if (!assignee) return problem(400, "Invalid assignee", "The assignee must be an active member of this workspace.");
+      }
+      changes.assigned_to = payload.assigned_to;
+    }
+    if (Object.prototype.hasOwnProperty.call(payload, "customer_id")) {
+      if (payload.customer_id !== null && (typeof payload.customer_id !== "string" || payload.customer_id.length > 64)) {
+        return problem(400, "Invalid customer", "Choose a valid workspace customer.");
+      }
+      if (payload.customer_id) {
+        const customer = await env.DB.prepare(
+          "SELECT id FROM customers WHERE id = ? AND organization_id = ? LIMIT 1"
+        ).bind(payload.customer_id, member.organization_id).first();
+        if (!customer) return problem(400, "Invalid customer", "The customer must belong to this workspace.");
+      }
+      changes.customer_id = payload.customer_id;
+    }
+    if (!Object.keys(changes).length) return problem(400, "Empty update", "Provide at least one supported ticket field to update.");
+    const existing = await env.DB.prepare(
+      "SELECT id FROM tickets WHERE id = ? AND organization_id = ? LIMIT 1"
+    ).bind(ticketDetailMatch[1], member.organization_id).first();
+    if (!existing) return problem(404, "Ticket not found", "This ticket does not exist in the active workspace.");
+    const now = new Date().toISOString();
+    const fields = Object.keys(changes);
+    const assignments = fields.map((field) => field + " = ?");
+    assignments.push("updated_at = ?");
+    const values = fields.map((field) => changes[field]);
+    values.push(now, ticketDetailMatch[1], member.organization_id);
+    const update = env.DB.prepare(
+      "UPDATE tickets SET " + assignments.join(", ") + " WHERE id = ? AND organization_id = ?"
+    ).bind(...values);
+    const event = env.DB.prepare(
+      "INSERT INTO ticket_events (id, organization_id, ticket_id, actor_user_id, event_type, event_data, created_at) VALUES (?, ?, ?, ?, 'ticket.updated', ?, ?)"
+    ).bind(crypto.randomUUID(), member.organization_id, ticketDetailMatch[1], member.user_id, JSON.stringify(changes), now);
+    const results = await env.DB.batch([update, event]);
+    if (!results?.[0]?.meta?.changes) return problem(404, "Ticket not found", "This ticket no longer exists in the active workspace.");
+    return json({ updated: true, changes });
+  }
+
+  if (ticketCommentMatch && request.method === "POST") {
+    if (!isSameOrigin(request)) return problem(403, "Cross-origin request blocked", "Requests must originate from this Odysseus workspace.");
+    if (member.role === "viewer") return problem(403, "Insufficient permissions", "Workspace viewers cannot comment on tickets.");
+    if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return problem(415, "Unsupported media type", "Send comment data as application/json.");
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return problem(413, "Payload too large", "Ticket comments are limited to 16 KB.");
+    let payload;
+    try { payload = JSON.parse(raw); } catch { return problem(400, "Invalid JSON", "The request body must contain valid JSON."); }
+    const body = typeof payload?.body === "string" ? payload.body.trim() : "";
+    const isInternal = payload?.is_internal === true;
+    if (!body || body.length > 10000) return problem(400, "Invalid comment", "Comment text is required and must be 10,000 characters or fewer.");
+    if (payload?.is_internal !== undefined && typeof payload.is_internal !== "boolean") return problem(400, "Invalid comment", "Internal comment must be true or false.");
+    const ticketId = ticketCommentMatch[1];
+    const existing = await env.DB.prepare(
+      "SELECT id FROM tickets WHERE id = ? AND organization_id = ? LIMIT 1"
+    ).bind(ticketId, member.organization_id).first();
+    if (!existing) return problem(404, "Ticket not found", "This ticket does not exist in the active workspace.");
+    const commentId = crypto.randomUUID();
+    const eventId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO ticket_comments (id, organization_id, ticket_id, author_user_id, body, is_internal, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(commentId, member.organization_id, ticketId, member.user_id, body, isInternal ? 1 : 0, now),
+      env.DB.prepare("INSERT INTO ticket_events (id, organization_id, ticket_id, actor_user_id, event_type, event_data, created_at) VALUES (?, ?, ?, ?, 'ticket.comment_added', ?, ?)")
+        .bind(eventId, member.organization_id, ticketId, member.user_id, JSON.stringify({ comment_id: commentId, is_internal: isInternal }), now)
+    ]);
+    return json({ id: commentId, body, is_internal: isInternal, created_at: now }, 201);
+  }
+
   if (url.pathname === "/api/v1/tickets" && request.method === "GET") {
     const parsed = Number(url.searchParams.get("limit") || 25);
     const limit = Number.isInteger(parsed) ? Math.min(Math.max(parsed, 1), 50) : 25;
