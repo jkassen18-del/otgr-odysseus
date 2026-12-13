@@ -24,7 +24,7 @@ Cloudflare Access must remain available for the existing OTGR workspace until th
 - Make email challenges purpose-bound, short-lived, single-use and attempt-limited.
 - Apply rate limits to login, registration, passwordless requests, verification and password reset. Passwordless and reset request responses do not reveal account existence.
 - Require verified email ownership before creating an active membership or accepting an invitation.
-- Bind invitation acceptance to the verified invitee email, organization and allowed role.
+- Bind invitation acceptance to the verified invitee email, organization and allowed role. Store only invitation token hashes, enforce expiry/revocation/single use, and audit creation, acceptance and revocation.
 - Rotate/revoke sessions after password changes, resets and security-sensitive membership changes.
 - Do not log passwords, session tokens, one-time codes or full authentication request bodies.
 
