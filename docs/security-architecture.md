@@ -11,7 +11,7 @@
 
 ## Current authentication state
 
-The Worker now accepts either a valid Odysseus session cookie or, as a compatibility fallback, a cryptographically verified Cloudflare Access JWT. Public organization registration is email-verified through Resend; password login issues a hashed server-side session. Passwordless sign-in, password reset and invitation routes are not yet enabled.
+The Worker now accepts either a valid Odysseus session cookie or, as a compatibility fallback, a cryptographically verified Cloudflare Access JWT. Public organization registration is email-verified through Resend; password login issues a hashed server-side session. Passwordless sign-in and password reset are implemented with purpose-bound, expiring, single-use challenges. Invitation routes remain unimplemented.
 
 Cloudflare Access must remain available for the existing OTGR workspace until the new authentication path has passed staging verification. Ordinary users must not be required to belong to the owner's Cloudflare Access tenant once the migration is complete. Infrastructure-only Access policies may remain separate.
 
@@ -22,7 +22,7 @@ Cloudflare Access must remain available for the existing OTGR workspace until th
 - Use Secure, HttpOnly, SameSite cookies with bounded expiry and server-side revocation.
 - Enforce exact `Origin` checks on cookie-authenticated authentication, workspace-switch and ticket-mutation POST requests.
 - Make email challenges purpose-bound, short-lived, single-use and attempt-limited.
-- Apply rate limits to login, registration, passwordless requests, verification and password reset. Do not reveal account existence in passwordless request responses.
+- Apply rate limits to login, registration, passwordless requests, verification and password reset. Passwordless and reset request responses do not reveal account existence.
 - Require verified email ownership before creating an active membership or accepting an invitation.
 - Bind invitation acceptance to the verified invitee email, organization and allowed role.
 - Rotate/revoke sessions after password changes, resets and security-sensitive membership changes.
