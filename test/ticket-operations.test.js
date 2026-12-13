@@ -158,3 +158,8 @@ test("workspace viewers receive only public ticket comments", async () => {
   assert.equal(response.status, 200);
   assert.equal(commentArgs[2], 0);
 });
+
+test("workspace viewers cannot enumerate assignment targets", async () => {
+  const { response } = await authenticatedRequest("/api/v1/assignees", "GET", undefined, "viewer");
+  assert.equal(response.status, 403);
+});
