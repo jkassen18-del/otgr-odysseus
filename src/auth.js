@@ -48,7 +48,7 @@ function escapeHtml(value) {
 }
 
 function getClientAddress(request) {
-  return request.headers.get("CF-Connecting-IP") || "unknown";
+  return request.headers.get("CF-Connecting-IP") || request.headers.get("x-odysseus-client-address") || "unknown";
 }
 
 async function consumeRateLimitKey(env, key, maximum) {
