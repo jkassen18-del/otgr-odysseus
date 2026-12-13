@@ -69,6 +69,12 @@ export async function applyPostgresMigrations(pool, {
       "SELECT version, filename, checksum FROM odysseus_schema_migrations ORDER BY version"
     );
     const recorded = new Map(existing.rows.map((row) => [Number(row.version), row]));
+    const expectedVersions = new Set(migrations.map((migration) => migration.version));
+    for (const version of recorded.keys()) {
+      if (!expectedVersions.has(version)) {
+        throw new Error("PostgreSQL database contains migration version " + version + " that is absent from this release.");
+      }
+    }
 
     for (const migration of migrations) {
       const previous = recorded.get(migration.version);
@@ -92,7 +98,7 @@ export async function applyPostgresMigrations(pool, {
         );
         await client.query("COMMIT");
         applied.push(migration.filename);
-        onApplied(migration.filename);
+        try { onApplied(migration.filename); } catch { /* Logging must not change migration state. */ }
       } catch (error) {
         try { await client.query("ROLLBACK"); } catch { /* Preserve the original migration error. */ }
         throw new Error("PostgreSQL migration failed: " + migration.filename, { cause: error });
@@ -101,11 +107,11 @@ export async function applyPostgresMigrations(pool, {
 
     return { applied, currentVersion: migrations.at(-1).version };
   } finally {
-    if (locked) {
-      try { await client.query("SELECT pg_advisory_unlock(hashtext($1))", [LOCK_KEY]); }
+    try {
+      if (locked) await client.query("SELECT pg_advisory_unlock(hashtext($1))", [LOCK_KEY]);
+    } finally {
+      try { await client.query("RESET lock_timeout"); }
       finally { client.release(); }
-    } else {
-      client.release();
     }
   }
 }
@@ -133,11 +139,11 @@ async function runCli() {
   try {
     const result = await applyPostgresMigrations(pool, {
       lockTimeoutMs: Number(process.env.DATABASE_MIGRATION_LOCK_TIMEOUT_MS || 5000),
-      onApplied: (filename) => process.stdout.write("Applied PostgreSQL migration " + filename + "\\n")
+      onApplied: (filename) => process.stdout.write("Applied PostgreSQL migration " + filename + "\n")
     });
     process.stdout.write(
       "PostgreSQL schema is at version " + result.currentVersion +
-      "; applied " + result.applied.length + " new migration(s).\\n"
+      "; applied " + result.applied.length + " new migration(s).\n"
     );
   } finally {
     await pool.end();
@@ -146,7 +152,7 @@ async function runCli() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   runCli().catch((error) => {
-    process.stderr.write((error.stack || error.message || String(error)) + "\\n");
+    process.stderr.write((error.stack || error.message || String(error)) + "\n");
     process.exitCode = 1;
   });
 }
