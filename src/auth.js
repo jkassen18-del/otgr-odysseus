@@ -179,8 +179,8 @@ export async function handleAuthRequest(request, env) {
     if (existingUser) return json({ accepted: true, message: "If this address can be registered, a verification email will be sent." }, 202);
     const existingOrganization = await env.DB.prepare("SELECT id FROM organizations WHERE slug = ? COLLATE NOCASE").bind(slug).first();
     if (existingOrganization) return problem(409, "Organization unavailable", "Choose a different organization name or slug.");
-    const pendingSlug = await env.DB.prepare("SELECT id FROM signup_intents WHERE organization_slug = ? COLLATE NOCASE AND consumed_at IS NULL AND expires_at > ? LIMIT 1")
-      .bind(slug, new Date().toISOString()).first();
+    const pendingSlug = await env.DB.prepare("SELECT id FROM signup_intents WHERE organization_slug = ? COLLATE NOCASE AND email <> ? COLLATE NOCASE AND consumed_at IS NULL AND expires_at > ? LIMIT 1")
+      .bind(slug, email, new Date().toISOString()).first();
     if (pendingSlug) return problem(409, "Organization unavailable", "A registration is already using this workspace address. Choose another slug or retry later.");
 
     const verifier = await createPasswordVerifier(body.password);
@@ -191,13 +191,12 @@ export async function handleAuthRequest(request, env) {
     const now = new Date();
     const nowIso = now.toISOString();
     const expiresAt = new Date(now.getTime() + CHALLENGE_TTL_MS).toISOString();
-    const expiredMarker = new Date(now.getTime() - 1).toISOString();
     try {
       await env.DB.batch([
-      env.DB.prepare("UPDATE signup_intents SET consumed_at = ? WHERE consumed_at IS NULL AND expires_at <= ?").bind(expiredMarker, nowIso),
-      env.DB.prepare("UPDATE auth_challenges SET consumed_at = ? WHERE consumed_at IS NULL AND expires_at <= ?").bind(expiredMarker, nowIso),
-      env.DB.prepare("UPDATE signup_intents SET consumed_at = ? WHERE email = ? COLLATE NOCASE AND consumed_at IS NULL").bind(expiredMarker, email),
-      env.DB.prepare("UPDATE auth_challenges SET consumed_at = ? WHERE email = ? COLLATE NOCASE AND purpose = 'verify_email' AND consumed_at IS NULL").bind(expiredMarker, email),
+      env.DB.prepare("DELETE FROM signup_intents WHERE expires_at <= ?").bind(nowIso),
+      env.DB.prepare("DELETE FROM auth_challenges WHERE expires_at <= ?").bind(nowIso),
+      env.DB.prepare("DELETE FROM signup_intents WHERE email = ? COLLATE NOCASE AND consumed_at IS NULL").bind(email),
+      env.DB.prepare("DELETE FROM auth_challenges WHERE email = ? COLLATE NOCASE AND purpose = 'verify_email' AND consumed_at IS NULL").bind(email),
       env.DB.prepare("INSERT INTO auth_challenges (id, email, purpose, token_hash, expires_at) VALUES (?, ?, 'verify_email', ?, ?)").bind(challengeId, email, tokenHash, expiresAt),
       env.DB.prepare("INSERT INTO signup_intents (id, email, display_name, organization_name, organization_slug, password_hash, password_salt, password_iterations, challenge_id, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(intentId, email, body.display_name.trim(), body.organization_name.trim(), slug, verifier.hash, verifier.salt, verifier.iterations, challengeId, expiresAt)
       ]);
@@ -215,10 +214,7 @@ export async function handleAuthRequest(request, env) {
         token
       });
     } catch {
-      await env.DB.batch([
-        env.DB.prepare("UPDATE signup_intents SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL").bind(nowIso, intentId),
-        env.DB.prepare("UPDATE auth_challenges SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL").bind(nowIso, challengeId)
-      ]);
+      await env.DB.prepare("DELETE FROM auth_challenges WHERE id = ?").bind(challengeId).run();
       return problem(503, "Email unavailable", "Odysseus could not send the verification email. Check the email configuration and try again.");
     }
     return json({ accepted: true, message: "If this address can be registered, a verification email will be sent." }, 202);
@@ -270,13 +266,13 @@ export async function handleAuthRequest(request, env) {
         .bind(userId, challenge.password_hash, challenge.password_salt, challenge.password_iterations, membershipId, challenge.challenge_id, marker),
       env.DB.prepare("INSERT INTO auth_sessions (id, user_id, token_hash, active_organization_id, expires_at) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM auth_credentials WHERE user_id = ?) AND EXISTS (SELECT 1 FROM auth_challenges WHERE id = ? AND consumed_at = ?)")
         .bind(sessionId, userId, sessionHash, organizationId, expiresAt, userId, challenge.challenge_id, marker),
-      env.DB.prepare("UPDATE signup_intents SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND EXISTS (SELECT 1 FROM auth_challenges WHERE id = ? AND consumed_at = ?)")
-        .bind(marker, challenge.intent_id, challenge.challenge_id, marker)
+      env.DB.prepare("DELETE FROM auth_challenges WHERE id = ? AND consumed_at = ?")
+        .bind(challenge.challenge_id, marker)
       ]);
     } catch {
       return problem(503, "Verification unavailable", "Odysseus could not complete verification. Retry shortly.");
     }
-    if (!results?.[1]?.meta?.changes || !results?.[5]?.meta?.changes) {
+    if (!results?.[1]?.meta?.changes || !results?.[5]?.meta?.changes || !results?.[6]?.meta?.changes) {
       return problem(400, "Verification failed", "This verification link has already been used or is no longer valid.");
     }
     return json({ verified: true }, 200, { "set-cookie": sessionCookie(sessionToken) });
