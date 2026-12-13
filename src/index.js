@@ -43,10 +43,10 @@ const APP_HTML = `<!doctype html>
 <aside class="sidebar">
   <div class="brand"><span class="brand-mark">O</span><span>odysseus</span></div>
   <div class="workspace-picker">
-    <button class="workspace-switch" id="workspace-switch" type="button" aria-label="Switch workspace" aria-expanded="false">
+    <button class="workspace-switch" id="workspace-switch" type="button" aria-label="Switch workspace" aria-controls="workspace-menu" aria-expanded="false">
       <span class="workspace-meta"><span class="workspace-name" id="workspace">Your workspace</span><span class="workspace-type">Service operations</span></span><span class="chevron">⌄</span>
     </button>
-    <div class="workspace-menu" id="workspace-menu" role="menu" hidden></div>
+    <div class="workspace-menu" id="workspace-menu" role="group" aria-label="Your workspaces" hidden></div>
   </div>
   <div class="nav-label">Workspace</div>
   <nav class="nav" aria-label="Main navigation">
@@ -139,7 +139,7 @@ el("workspace-switch").addEventListener("click",async()=>{
     menu.replaceChildren();
     result.data.forEach(workspace=>{
       const option=document.createElement("button");
-      option.type="button";option.className="workspace-option";option.setAttribute("role","menuitem");
+      option.type="button";option.className="workspace-option";
       option.setAttribute("aria-current",String(workspace.id===result.active_organization_id));
       option.append(document.createTextNode(workspace.name));
       const detail=document.createElement("small");detail.textContent=workspace.role;option.append(detail);
@@ -270,6 +270,8 @@ async function api(request, env, member) {
     if (!isSameOrigin(request)) return problem(403, "Cross-origin request blocked", "Requests must originate from this Odysseus workspace.");
     if (!member.session_id) return problem(400, "Session required", "Workspace switching requires an Odysseus session. Sign in again.");
     if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return problem(415, "Unsupported media type", "Send workspace selection as application/json.");
+    const length = Number(request.headers.get("content-length") || 0);
+    if (length > MAX_BODY_BYTES) return problem(413, "Payload too large", "Workspace selection is too large.");
     const raw = await request.text();
     if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return problem(413, "Payload too large", "Workspace selection is too large.");
     let payload;
