@@ -25,10 +25,14 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
+      - name: Install runtime dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Validate source and migrations
         run: npm run check
       - name: Build Cloudflare Worker
         run: npm run build
+      - name: Build portable Node.js container
+        run: docker build --tag odysseus:ci .
       - name: Check for accidentally committed credentials
         run: |
           ! grep -RInE '(-----BEGIN (RSA|OPENSSH|EC) PRIVATE KEY-----|[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{40,})' --exclude-dir=.git --exclude-dir=node_modules --exclude='*.md' .
@@ -44,6 +48,8 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
+      - name: Install runtime dependencies
+        run: npm install --ignore-scripts --no-audit --no-fund
       - name: Run unit tests
         run: npm test
 

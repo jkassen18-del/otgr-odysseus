@@ -3,13 +3,20 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22 <23" },
+  "engines": {
+    "node": ">=22 <23"
+  },
   "scripts": {
-    "check": "node --check src/index.js && node --check src/auth.js && node --check src/auth-ui.js && node scripts/check-migrations.mjs",
+    "check": "node --check src/index.js && node --check src/auth.js && node --check src/auth-ui.js && node --check src/node-server.js && node --check src/adapters/libsql-d1.js && node --check scripts/migrate-libsql.mjs && node scripts/check-migrations.mjs",
     "test": "node --test",
     "build": "npx --yes wrangler@4.135.0 deploy --dry-run --outdir dist",
     "dev": "npx wrangler@4.135.0 dev",
     "deploy:staging": "npx wrangler@4.135.0 deploy --env staging",
-    "deploy:production": "npx wrangler@4.135.0 deploy --env production"
+    "deploy:production": "npx wrangler@4.135.0 deploy --env production",
+    "start": "node src/node-server.js",
+    "migrate:libsql": "node scripts/migrate-libsql.mjs"
+  },
+  "dependencies": {
+    "@libsql/client": "0.18.0"
   }
 }

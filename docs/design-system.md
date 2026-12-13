@@ -44,8 +44,8 @@ Spacing follows a 4px rhythm. Controls use compact 32–36px heights; small surf
 - **Buttons:** white primary action, neutral secondary action and quiet tertiary action. No gradient fills.
 - **Empty/error/loading states:** explain what happened and what the user can do next; never leave a blank panel.
 ## Implementation constraints
-- Preserve the Cloudflare Worker + D1 architecture and existing API contracts.
-- Keep the app shell dependency-free and compatible with the Worker runtime.
+- Keep the interface independent of hosting, database, identity and email vendors. Preserve API contracts while infrastructure adapters are introduced.
+- Keep the app shell dependency-free and compatible with the Fetch API runtimes supported by the product.
 - Do not introduce remote fonts, icon CDNs, a frontend framework or a build pipeline for visual changes.
 - Do not represent unimplemented navigation destinations as working features.
 - Ticket metrics and filters currently reflect the latest 50 tickets returned by the existing API. They are not tenant-wide aggregate analytics.
