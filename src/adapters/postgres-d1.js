@@ -13,6 +13,20 @@ function toPostgresSql(sql) {
     const character = sql[index];
     const next = sql[index + 1];
 
+    if (state === "single-escape") {
+      output += character;
+      if (character === "\\" && next !== undefined) {
+        output += next;
+        index += 1;
+      } else if (character === "'" && next === "'") {
+        output += next;
+        index += 1;
+      } else if (character === "'") {
+        state = "normal";
+      }
+      continue;
+    }
+
     if (state === "single") {
       output += character;
       if (character === "'" && next === "'") {
@@ -70,7 +84,9 @@ function toPostgresSql(sql) {
 
     if (character === "'") {
       output += character;
-      state = "single";
+      const prefix = sql[index - 1];
+      const prefixBoundary = index < 2 || !/[A-Za-z0-9_$]/.test(sql[index - 2]);
+      state = (prefix === "E" || prefix === "e") && prefixBoundary ? "single-escape" : "single";
     } else if (character === '"') {
       output += character;
       state = "double";
