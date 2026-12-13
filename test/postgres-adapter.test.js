@@ -15,7 +15,7 @@ test("PostgreSQL placeholder lexer rewrites parameters but preserves literals an
 });
 
 test("PostgreSQL placeholder lexer preserves escaped E-string contents", () => {
-  const sql = String.raw`SELECT E'escaped\\' ?' , ?`;
+  const sql = String.raw`SELECT E'escaped\' ?' , ?`;
   assert.equal(toPostgresSql(sql), String.raw`SELECT E'escaped\\' ?' , $1`);
 });
 
