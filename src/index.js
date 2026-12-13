@@ -20,7 +20,7 @@ const APP_HTML = `<!doctype html>
 *{box-sizing:border-box}html,body{min-height:100%;margin:0}body{background:var(--bg)}button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #a5a6ff;outline-offset:2px}
 .app{min-height:100vh;display:grid;grid-template-columns:232px minmax(0,1fr)}.sidebar{height:100vh;position:sticky;top:0;display:flex;flex-direction:column;padding:18px 12px 14px;background:var(--sidebar);border-right:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 9px 21px;color:var(--text);font-size:14px;font-weight:650;letter-spacing:-.035em}.brand-mark{width:25px;height:25px;border:1px solid #66666f;border-radius:7px;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff}
-.workspace-switch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;margin:0 1px 22px;border:1px solid var(--line);border-radius:7px;background:#121215;text-align:left;color:var(--text)}.workspace-meta{min-width:0}.workspace-name{display:block;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.workspace-type{display:block;color:var(--subtle);font-size:10px;margin-top:1px}.chevron{color:var(--subtle);font-size:12px}
+.workspace-switch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;margin:0 1px 22px;border:1px solid var(--line);border-radius:7px;background:#121215;text-align:left;color:var(--text)}.workspace-meta{min-width:0}.workspace-name{display:block;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.workspace-type{display:block;color:var(--subtle);font-size:10px;margin-top:1px}.chevron{color:var(--subtle);font-size:12px}.workspace-picker{position:relative;margin:0 1px 22px}.workspace-switch{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}.workspace-menu{position:absolute;z-index:5;top:calc(100% + 5px);left:0;right:0;padding:5px;border:1px solid var(--line-strong);border-radius:7px;background:#151518;box-shadow:0 12px 30px rgba(0,0,0,.35)}.workspace-menu[hidden]{display:none}.workspace-option{display:block;width:100%;padding:8px 9px;border:0;border-radius:5px;background:transparent;color:#c9c9d0;text-align:left;font-size:11px}.workspace-option:hover,.workspace-option[aria-current=true]{background:#25252b;color:#fff}.workspace-option small{display:block;margin-top:2px;color:var(--subtle);font-size:9px}.signout{min-height:28px;padding:0 7px;font-size:10px;white-space:nowrap}
 .nav-label{padding:0 10px 7px;color:var(--subtle);font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase}.nav{display:grid;gap:2px}.nav-link{width:100%;display:flex;align-items:center;gap:10px;padding:7px 10px;border:0;border-radius:6px;background:transparent;color:#a1a1aa;text-align:left;font-size:12px}.nav-link:hover{background:var(--surface-hover);color:var(--text)}.nav-link.active{background:#1b1b20;color:#f4f4f5}.nav-glyph{width:15px;color:#85858e;text-align:center;font-size:13px}.nav-link.active .nav-glyph{color:#c5c5ff}.nav-count{margin-left:auto;color:var(--subtle);font:11px var(--mono)}
 .sidebar-bottom{margin-top:auto;padding:13px 10px 2px;border-top:1px solid var(--line);color:var(--subtle);font-size:10px;line-height:1.7}.sidebar-bottom strong{display:block;color:#b5b5bd;font-size:10px;letter-spacing:.06em}
 .main{min-width:0}.topbar{height:54px;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:0 30px;border-bottom:1px solid var(--line);background:rgba(9,9,10,.92)}.crumb{color:var(--subtle);font-size:11px}.crumb strong{color:#c4c4cc;font-weight:500}.top-actions{display:flex;align-items:center;gap:14px}.search-global{display:flex;align-items:center;gap:8px;width:220px;padding:6px 9px;border:1px solid var(--line);border-radius:6px;background:#101012;color:var(--subtle)}.search-global input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font-size:11px}.search-global input::placeholder{color:#707078}.kbd{padding:1px 5px;border:1px solid #34343a;border-radius:4px;color:#777780;font:10px var(--mono);white-space:nowrap}.avatar{width:26px;height:26px;display:grid;place-items:center;border:1px solid #41414a;border-radius:50%;background:#202026;color:#e7e7ed;font-size:9px;font-weight:650}
@@ -42,9 +42,12 @@ const APP_HTML = `<!doctype html>
 <div class="app">
 <aside class="sidebar">
   <div class="brand"><span class="brand-mark">O</span><span>odysseus</span></div>
-  <button class="workspace-switch" type="button" aria-label="Current workspace">
-    <span class="workspace-meta"><span class="workspace-name" id="workspace">Your workspace</span><span class="workspace-type">OTGR · Service operations</span></span><span class="chevron">⌄</span>
-  </button>
+  <div class="workspace-picker">
+    <button class="workspace-switch" id="workspace-switch" type="button" aria-label="Switch workspace" aria-expanded="false">
+      <span class="workspace-meta"><span class="workspace-name" id="workspace">Your workspace</span><span class="workspace-type">Service operations</span></span><span class="chevron">⌄</span>
+    </button>
+    <div class="workspace-menu" id="workspace-menu" role="menu" hidden></div>
+  </div>
   <div class="nav-label">Workspace</div>
   <nav class="nav" aria-label="Main navigation">
     <button class="nav-link active" type="button" aria-current="page"><span class="nav-glyph">◫</span>Overview</button>
@@ -59,7 +62,7 @@ const APP_HTML = `<!doctype html>
     <div class="crumb">Workspace <span aria-hidden="true">/</span> <strong>Overview</strong></div>
     <div class="top-actions">
       <label class="search-global"><span aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Search tickets…" aria-label="Search tickets"><kbd class="kbd">/</kbd></label>
-      <span class="avatar" id="avatar" aria-label="Signed-in user">OT</span>
+      <span class="avatar" id="avatar" aria-label="Signed-in user">OT</span><button class="button button-quiet signout" id="signout" type="button">Sign out</button>
     </div>
   </header>
   <nav class="mobile-nav" aria-label="Mobile navigation">
@@ -127,6 +130,31 @@ function openModal(){opener=document.activeElement;backdrop.style.display="flex"
 function closeModal(){backdrop.style.display="none";el("form").reset();el("form-error").textContent="";if(opener&&typeof opener.focus==="function")opener.focus()}
 el("create").addEventListener("click",openModal);
 el("cancel").addEventListener("click",closeModal);
+el("signout").addEventListener("click",async()=>{try{await api("/api/v1/auth/logout",{method:"POST"});location.assign("/")}catch(error){message(error.message)}});
+el("workspace-switch").addEventListener("click",async()=>{
+  const menu=el("workspace-menu");
+  if(!menu.hidden){menu.hidden=true;el("workspace-switch").setAttribute("aria-expanded","false");return}
+  try{
+    const result=await api("/api/v1/workspaces");
+    menu.replaceChildren();
+    result.data.forEach(workspace=>{
+      const option=document.createElement("button");
+      option.type="button";option.className="workspace-option";option.setAttribute("role","menuitem");
+      option.setAttribute("aria-current",String(workspace.id===result.active_organization_id));
+      option.append(document.createTextNode(workspace.name));
+      const detail=document.createElement("small");detail.textContent=workspace.role;option.append(detail);
+      option.addEventListener("click",async()=>{
+        if(workspace.id===result.active_organization_id){menu.hidden=true;return}
+        try{await api("/api/v1/workspaces/active",{method:"POST",body:JSON.stringify({organization_id:workspace.id})});location.reload()}
+        catch(error){message(error.message);menu.hidden=true}
+      });
+      menu.append(option);
+    });
+    menu.hidden=false;el("workspace-switch").setAttribute("aria-expanded","true");
+  }catch(error){message(error.message)}
+});
+document.addEventListener("click",event=>{if(!event.target.closest(".workspace-picker")){el("workspace-menu").hidden=true;el("workspace-switch").setAttribute("aria-expanded","false")}});
+
 backdrop.addEventListener("click",(event)=>{if(event.target===backdrop)closeModal()});
 document.addEventListener("keydown",(event)=>{if(event.key==="Escape"&&backdrop.style.display==="flex")closeModal();if(event.key==="/"&&!["INPUT","TEXTAREA","SELECT"].includes(document.activeElement.tagName)&&backdrop.style.display!=="flex"){event.preventDefault();el("global-search").focus()}});
 function formatDate(value){const date=new Date(value);if(Number.isNaN(date.getTime()))return "—";return new Intl.DateTimeFormat(undefined,{day:"numeric",month:"short"}).format(date)}
