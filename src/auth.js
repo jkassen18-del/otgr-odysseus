@@ -45,8 +45,7 @@ function getClientAddress(request) {
   return request.headers.get("CF-Connecting-IP") || "unknown";
 }
 
-async function consumeRateLimit(env, purpose, email, request, maximum = RATE_LIMIT) {
-  const key = "odysseus-rate:" + purpose + ":" + email + ":" + getClientAddress(request);
+async function consumeRateLimitKey(env, key, maximum) {
   const digest = await crypto.subtle.digest("SHA-256", encoder.encode(key));
   const keyHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
   const now = new Date();
@@ -63,6 +62,25 @@ async function consumeRateLimit(env, purpose, email, request, maximum = RATE_LIM
     "updated_at = excluded.updated_at RETURNING attempt_count, blocked_until"
   ).bind(keyHash, nowIso, nowIso, cutoffIso, cutoffIso, cutoffIso, maximum, blockedUntil).first();
   return Boolean(row?.blocked_until && Date.parse(row.blocked_until) > now.getTime());
+}
+
+async function consumeRateLimit(env, purpose, email, request, maximum = RATE_LIMIT) {
+  const accountKey = "odysseus-rate:" + purpose + ":account:" + email;
+  const sourceKey = "odysseus-rate:" + purpose + ":source:" + getClientAddress(request);
+  const accountBlocked = await consumeRateLimitKey(env, accountKey, maximum);
+  const sourceBlocked = await consumeRateLimitKey(env, sourceKey, Math.max(maximum * 5, 20));
+  const retentionCutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  await env.DB.prepare("DELETE FROM auth_rate_limits WHERE updated_at < ?").bind(retentionCutoff).run();
+  return accountBlocked || sourceBlocked;
+}
+
+function constantTimeStringEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index++) {
+    difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  }
+  return difference === 0;
 }
 
 async function sendAuthEmail(env, request, { email, subject, heading, message, actionLabel, challengeId, token }) {
@@ -237,7 +255,7 @@ export async function handleAuthRequest(request, env) {
       return problem(429, "Too many attempts", "Wait before trying to verify this email again.", { "retry-after": "900" });
     }
     const suppliedHash = await hashOpaqueToken(body.token);
-    if (suppliedHash !== challenge.token_hash) {
+    if (!constantTimeStringEqual(suppliedHash, challenge.token_hash)) {
       await env.DB.prepare("UPDATE auth_challenges SET attempts = attempts + 1 WHERE id = ? AND consumed_at IS NULL AND attempts < 10")
         .bind(challenge.challenge_id).run();
       return problem(400, "Verification failed", "This verification link is invalid or has expired.");
