@@ -7,9 +7,10 @@ The initial foundation uses Cloudflare Workers for the application/API and Cloud
 ## Current foundation
 
 - Cloudflare Worker application with a responsive service dashboard.
-- Cloudflare Access JWT verification and membership-based sign-in.
+- Existing Cloudflare Access JWT verification and membership-based sign-in (temporary compatibility path).
 - Tenant-scoped ticket reads and writes.
 - D1 schema for organizations, users, memberships, customers, tickets, events and comments.
+- Additive identity foundation for password credentials, hashed sessions, email challenges, signup intents, organization invitations, custom roles and rate-limit state.
 - Ticket creation with validation, role checks and an audit event.
 - Separate staging and production Workers and D1 databases.
 - GitHub Actions for pull-request validation, staging deployment and manually approved production deployment.
@@ -42,7 +43,7 @@ Prerequisite: Node.js 22.
    npm run check
    npm test
 
-Local application requests require Cloudflare Access configuration and a seeded local workspace membership. See the deployment and security documents before configuring identity.
+The current application routes still require Cloudflare Access configuration and a seeded local workspace membership. The new identity migration is schema groundwork only; standalone sign-in and public registration are not enabled yet. See the deployment, security and identity documents before configuring identity.
 
 ## Deployment
 
@@ -52,7 +53,7 @@ Local application requests require Cloudflare Access configuration and a seeded 
 - Production: https://odysseus.offthegroundrunning.co.za
 - D1 migrations run before deployment; each environment has a separate persistent database and no demo data is seeded.
 
-Read [Deployment](docs/deployment.md), [First Workspace Bootstrap](docs/first-workspace.md) and [Security Architecture](docs/security-architecture.md) before deploying.
+Read [Deployment](docs/deployment.md), [First Workspace Bootstrap](docs/first-workspace.md), [Security Architecture](docs/security-architecture.md) and [Identity Architecture](docs/identity-architecture.md) before deploying.
 
 Required GitHub Actions secrets:
 
