@@ -226,7 +226,7 @@ export async function handleAuthRequest(request, env) {
     }
     const challenge = await env.DB.prepare(
       "SELECT c.id AS challenge_id, c.email, c.token_hash, c.expires_at, c.consumed_at, c.attempts, " +
-      "s.id AS intent_id, s.display_name, s.organization_name, s.organization_slug, s.password_hash, s.password_salt, s.password_iterations " +
+      "s.display_name, s.organization_name, s.organization_slug, s.password_hash, s.password_salt, s.password_iterations " +
       "FROM auth_challenges c JOIN signup_intents s ON s.challenge_id = c.id " +
       "WHERE c.id = ? AND c.purpose = 'verify_email' LIMIT 1"
     ).bind(body.challenge_id).first();
