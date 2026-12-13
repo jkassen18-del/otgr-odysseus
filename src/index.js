@@ -33,7 +33,7 @@ const APP_HTML = `<!doctype html>
 .backdrop{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.76);backdrop-filter:blur(3px)}.modal{width:min(480px,100%);padding:20px;border:1px solid #37373e;border-radius:10px;background:#141417;box-shadow:0 20px 70px rgba(0,0,0,.55);animation:modal-in .16s ease-out}.modal h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.025em}.modal-intro{margin:5px 0 18px;color:var(--muted);font-size:11px}.field{display:grid;gap:6px;margin:13px 0}.field label{color:#c4c4cc;font-size:11px;font-weight:500}.field input,.field textarea,.field select{width:100%;min-height:35px;padding:8px 10px;border:1px solid #37373e;border-radius:6px;background:#0c0c0e;color:var(--text);font-size:11px}.field textarea{min-height:96px;resize:vertical}.field input:focus,.field textarea:focus,.field select:focus{border-color:#8586e5;outline:1px solid rgba(119,121,223,.22)}.form-error{min-height:16px;color:#e58a8e;font-size:10px}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px;padding-top:14px;border-top:1px solid var(--line)}
 @keyframes modal-in{from{opacity:0;transform:translateY(5px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:900px){.app{grid-template-columns:190px minmax(0,1fr)}.content{padding:28px 20px}.topbar{padding:0 20px}.search-global{width:180px}}
-@media(max-width:700px){.app{display:block}.sidebar{display:none}.topbar{height:50px;padding:0 15px}.top-actions{gap:7px}.signout{padding:0 5px;font-size:9px}.search-global{width:min(43vw,220px)}.content{padding:25px 15px 40px}.mobile-nav{display:flex;align-items:center;gap:5px;padding:8px 14px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--sidebar)}.mobile-nav .nav-link{width:auto;white-space:nowrap}.mobile-workspace{display:block;min-height:30px;max-width:130px;padding:4px 7px;border:1px solid var(--line-strong);border-radius:5px;background:#151518;color:#d5d5dc;font-size:10px}.page-heading{align-items:flex-start}.page-heading h1{font-size:22px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric:nth-child(3){border-left:0;border-top:1px solid var(--line)}.metric:nth-child(4){border-top:1px solid var(--line)}.ticket-toolbar{align-items:flex-start;flex-direction:column}.list-search{width:100%}.tickets th:nth-child(4),.tickets td:nth-child(4){display:none}}
+@media(max-width:700px){.grid{grid-template-columns:1fr!important}.app{display:block}.sidebar{display:none}.topbar{height:50px;padding:0 15px}.top-actions{gap:7px}.signout{padding:0 5px;font-size:9px}.search-global{width:min(43vw,220px)}.content{padding:25px 15px 40px}.mobile-nav{display:flex;align-items:center;gap:5px;padding:8px 14px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--sidebar)}.mobile-nav .nav-link{width:auto;white-space:nowrap}.mobile-workspace{display:block;min-height:30px;max-width:130px;padding:4px 7px;border:1px solid var(--line-strong);border-radius:5px;background:#151518;color:#d5d5dc;font-size:10px}.page-heading{align-items:flex-start}.page-heading h1{font-size:22px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric:nth-child(3){border-left:0;border-top:1px solid var(--line)}.metric:nth-child(4){border-top:1px solid var(--line)}.ticket-toolbar{align-items:flex-start;flex-direction:column}.list-search{width:100%}.tickets th:nth-child(4),.tickets td:nth-child(4){display:none}}
 @media(max-width:420px){.topbar{gap:8px}.crumb{font-size:10px}.search-global{width:42vw}.page-heading{gap:10px}.page-heading .button{padding:0 9px}.metrics{margin-bottom:22px}.metric{padding:12px}.metric-value{font-size:20px}.tickets th,.tickets td{padding-left:9px;padding-right:9px}.tickets th:nth-child(3),.tickets td:nth-child(3){display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
@@ -50,7 +50,7 @@ const APP_HTML = `<!doctype html>
   </div>
   <div class="nav-label">Workspace</div>
   <nav class="nav" aria-label="Main navigation">
-    <a class="nav-link active" href="/" aria-current="page"><span class="nav-glyph">◫</span>Overview</a>
+    <a class="nav-link active" href="#overview" data-view-link="overview" aria-current="page"><span class="nav-glyph">◫</span>Overview</a>
     <a class="nav-link" href="#ticket-list" data-view-link="overview"><span class="nav-glyph">≡</span>Tickets<span class="nav-count" id="nav-total">—</span></a>
     <a class="nav-link" href="#customers" data-view-link="customers"><span class="nav-glyph">◎</span>Customers</a>
     <a class="nav-link" href="#reports" data-view-link="reports"><span class="nav-glyph">▥</span>Reports</a>
@@ -67,7 +67,7 @@ const APP_HTML = `<!doctype html>
   </header>
   <nav class="mobile-nav" aria-label="Mobile navigation">
     <select class="mobile-workspace" id="mobile-workspace" aria-label="Switch workspace"><option value="">Workspace</option></select>
-    <a class="nav-link active" href="/" aria-current="page"><span class="nav-glyph">◫</span>Overview</a>
+    <a class="nav-link active" href="#overview" data-view-link="overview" aria-current="page"><span class="nav-glyph">◫</span>Overview</a>
     <a class="nav-link" href="#ticket-list" data-view-link="overview"><span class="nav-glyph">≡</span>Tickets</a>
     <a class="nav-link" href="#customers" data-view-link="customers">Customers</a>
     <a class="nav-link" href="#reports" data-view-link="reports">Reports</a>
@@ -238,7 +238,7 @@ export function validateCustomerPayload(value) {
   const email = value.email === undefined || value.email === "" ? null : typeof value.email === "string" ? value.email.trim().toLowerCase() : "";
   const externalReference = value.external_reference === undefined || value.external_reference === "" ? null : typeof value.external_reference === "string" ? value.external_reference.trim() : "";
   if (!name || name.length > 160) return { error: "Name is required and must be 160 characters or fewer." };
-  if (email !== null && (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254)) return { error: "Enter a valid email address of 254 characters or fewer." };
+  if (email !== null && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) return { error: "Enter a valid email address of 254 characters or fewer." };
   if (externalReference !== null && externalReference.length > 160) return { error: "External reference must be 160 characters or fewer." };
   return { value: { name, email, external_reference: externalReference } };
 }
