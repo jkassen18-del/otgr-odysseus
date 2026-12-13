@@ -47,7 +47,7 @@ if (databaseProvider === "libsql") {
   });
   databaseClient.on("error", (error) => {
     const code = typeof error?.code === "string" ? error.code : "unknown";
-    process.stderr.write("PostgreSQL idle connection error (" + code + ")\\n");
+    process.stderr.write("PostgreSQL idle connection error (" + code + ")\n");
   });
 } else {
   throw new Error(
