@@ -5,7 +5,7 @@ import { INTEGRATION_CATALOG, listIntegrationCatalog, isSafeWebhookUrl, signWebh
 test("catalog contains every requested integration exactly once", () => {
   const entries = listIntegrationCatalog();
   const ids = entries.map((entry) => entry.id);
-  assert.equal(ids.length, 54);
+  assert.equal(ids.length, 55);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(entries.every((entry) => entry.availability === "catalog"));
   assert.ok(entries.every((entry) => entry.authentication === "customer_credentials_required"));
@@ -45,5 +45,5 @@ test("webhook secret and payload limits are enforced", async () => {
 
 test("webhook destinations require public HTTPS URLs", () => {
   for (const url of ["https://hooks.example.com/odysseus", "https://api.vendor.example/v1/events"]) assert.equal(isSafeWebhookUrl(url), true);
-  for (const url of ["http://hooks.example.com", "https://localhost/hook", "https://127.0.0.1/hook", "https://10.0.0.1/hook", "https://192.168.1.4/hook", "https://user:pass@hooks.example.com/hook", "file:///etc/passwd", "not a url"]) assert.equal(isSafeWebhookUrl(url), false, url);
+  for (const url of ["http://hooks.example.com", "https://localhost/hook", "https://127.0.0.1/hook", "https://10.0.0.1/hook", "https://192.168.1.4/hook", "https://[::1]/hook", "https://[fd00::1]/hook", "https://user:pass@hooks.example.com/hook", "file:///etc/passwd", "not a url"]) assert.equal(isSafeWebhookUrl(url), false, url);
 });
