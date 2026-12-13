@@ -5,24 +5,46 @@ import { createDatabaseProvider } from "./adapters/database-provider.js";
 const port = Number(process.env.PORT || 3000);
 const appBaseUrl = new URL(process.env.APP_BASE_URL || "http://localhost:3000");
 const databaseProvider = process.env.DATABASE_PROVIDER || "libsql";
+const databaseUrl = process.env.DATABASE_URL;
 
-if (databaseProvider !== "libsql") {
+if (!databaseUrl) {
+  throw new Error("DATABASE_URL is required when running Odysseus on Node.js.");
+}
+
+let databaseClient;
+if (databaseProvider === "libsql") {
+  const { createClient } = await import("@libsql/client");
+  databaseClient = createClient({
+    url: databaseUrl,
+    authToken: process.env.DATABASE_AUTH_TOKEN || undefined
+  });
+} else if (databaseProvider === "postgres") {
+  const sslMode = (process.env.DATABASE_SSL || "require").toLowerCase();
+  if (!["disable", "require"].includes(sslMode)) {
+    throw new Error("DATABASE_SSL must be either 'disable' or 'require'.");
+  }
+  const { Pool } = await import("pg");
+  databaseClient = new Pool({
+    connectionString: databaseUrl,
+    max: Number(process.env.DATABASE_POOL_MAX || 10),
+    idleTimeoutMillis: Number(process.env.DATABASE_IDLE_TIMEOUT_MS || 30000),
+    connectionTimeoutMillis: Number(process.env.DATABASE_CONNECTION_TIMEOUT_MS || 5000),
+    ...(sslMode === "require" ? {
+      ssl: {
+        rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== "false"
+      }
+    } : {})
+  });
+} else {
   throw new Error(
-    "The Node.js runtime currently supports DATABASE_PROVIDER=libsql. " +
-    "D1 is supplied by the Cloudflare Worker runtime; PostgreSQL is not implemented yet."
+    "Unsupported DATABASE_PROVIDER '" + databaseProvider +
+    "' for the Node.js runtime. Supported providers: libsql, postgres."
   );
 }
 
-if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required when running Odysseus on Node.js.");
-
-const { createClient } = await import("@libsql/client");
-const client = createClient({
-  url: process.env.DATABASE_URL,
-  authToken: process.env.DATABASE_AUTH_TOKEN || undefined
-});
 const env = {
   DATABASE_PROVIDER: databaseProvider,
-  DB: createDatabaseProvider({ provider: databaseProvider, client }),
+  DB: createDatabaseProvider({ provider: databaseProvider, client: databaseClient }),
   APP_BASE_URL: appBaseUrl.origin,
   RESEND_API_KEY: process.env.RESEND_API_KEY,
   AUTH_EMAIL_FROM: process.env.AUTH_EMAIL_FROM,
