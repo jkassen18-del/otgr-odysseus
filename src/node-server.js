@@ -19,7 +19,7 @@ if (databaseProvider === "libsql") {
     authToken: process.env.DATABASE_AUTH_TOKEN || undefined
   });
 } else if (databaseProvider === "postgres") {
-  const sslMode = (process.env.DATABASE_SSL || "disable").toLowerCase();
+  const sslMode = (process.env.DATABASE_SSL || "require").toLowerCase();
   if (!["disable", "require"].includes(sslMode)) {
     throw new Error("DATABASE_SSL must be either 'disable' or 'require'.");
   }
