@@ -121,8 +121,21 @@ function toPostgresSql(sql) {
 }
 
 function normalizeResult(result) {
+  const int8Fields = (result.fields || []).filter((field) => field.dataTypeID === 20);
+  const rows = Array.isArray(result.rows) ? result.rows.map((row) => {
+    if (!int8Fields.length) return row;
+    const normalized = { ...row };
+    for (const field of int8Fields) {
+      const value = normalized[field.name];
+      if (typeof value === "string") {
+        const parsed = Number(value);
+        if (Number.isSafeInteger(parsed)) normalized[field.name] = parsed;
+      }
+    }
+    return normalized;
+  }) : [];
   return {
-    results: Array.isArray(result.rows) ? result.rows : [],
+    results: rows,
     success: true,
     meta: {
       changes: Number(result.rowCount ?? 0),
