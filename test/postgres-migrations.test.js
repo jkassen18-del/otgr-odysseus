@@ -142,11 +142,11 @@ test("PostgreSQL migrations support fresh installs and upgrades on a real Postgr
     );
 
     const upgraded = await applyPostgresMigrations(pool);
-    assert.deepEqual(upgraded.applied, ["0005_ticket_number_counters.sql"]);
+    assert.deepEqual(upgraded.applied, ["0005_ticket_number_counters.sql", "0006_opaque_consumption_markers.sql"]);
     assert.equal((await applyPostgresMigrations(pool)).applied.length, 0);
 
     const versions = await pool.query("SELECT version FROM odysseus_schema_migrations ORDER BY version");
-    assert.deepEqual(versions.rows.map((row) => Number(row.version)), [1, 2, 3, 4, 5]);
+    assert.deepEqual(versions.rows.map((row) => Number(row.version)), [1, 2, 3, 4, 5, 6]);
 
     const tables = await pool.query(
       "SELECT table_name FROM information_schema.tables WHERE table_schema = $1",
@@ -168,6 +168,15 @@ test("PostgreSQL migrations support fresh installs and upgrades on a real Postgr
     );
     const counter = await pool.query("SELECT next_number FROM ticket_number_counters WHERE organization_id = 'org-a'");
     assert.equal(Number(counter.rows[0].next_number), 8);
+    const markerTypes = await pool.query(
+      "SELECT table_name, column_name, data_type FROM information_schema.columns " +
+      "WHERE table_schema = $1 AND ((table_name = 'auth_challenges' AND column_name = 'consumed_at') " +
+      "OR (table_name = 'signup_intents' AND column_name = 'consumed_at') " +
+      "OR (table_name = 'organization_invitations' AND column_name = 'accepted_at'))",
+      [schema]
+    );
+    assert.equal(markerTypes.rows.length, 3);
+    assert.ok(markerTypes.rows.every((row) => row.data_type === "text"));
     await pool.query("INSERT INTO customers (id, organization_id, name) VALUES ('customer-a', 'org-a', 'Customer A')");
     await pool.query(
       "INSERT INTO tickets (id, organization_id, customer_id, ticket_number, title, created_by) VALUES ('ticket-customer-a', 'org-a', 'customer-a', 8, 'Ticket A', 'user-a')"

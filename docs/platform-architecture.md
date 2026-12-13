@@ -27,7 +27,7 @@ The existing Worker entry point and D1 binding remain supported. This is the OTG
 
 The Node HTTP adapter wraps the existing Fetch-standard application handler. The container can run on Azure Container Apps, Azure App Service (container), AWS ECS/Fargate, AWS App Runner, Kubernetes, or a customer's own VM/container platform.
 
-The Node runtime supports the existing libSQL path and PostgreSQL pool selection through `DATABASE_PROVIDER=postgres`. The separate PostgreSQL schema migration set and transactional runner pass PostgreSQL 16 and 18 CI tests. OFF-19 is now porting the shared application queries and adding real-engine workflow coverage on a branch stacked on the OFF-18 migration PR. PostgreSQL remains unavailable as a production target until both phases are independently reviewed and merged.
+The Node runtime supports the existing libSQL path and PostgreSQL pool selection through `DATABASE_PROVIDER=postgres`. The separate PostgreSQL schema migration set and transactional runner pass PostgreSQL 16 and 18 CI tests. OFF-19 is porting shared application queries and adding real-engine workflow coverage. Integration tests exposed an important schema semantic: authentication and invitation flows store opaque timestamp-plus-UUID markers in `consumed_at` and `accepted_at`; PostgreSQL migration 0006 therefore keeps those fields as TEXT, matching SQLite semantics. PostgreSQL remains unavailable as a production target until both phases are independently reviewed and merged.
 
 ## Database provider boundary
 
@@ -110,7 +110,7 @@ The existing `migrations/` set remains SQLite/D1-oriented and the Node migration
 | Container image definition | Implemented |
 | libSQL migration runner | Implemented |
 | PostgreSQL dialect-specific schema migrations and migration runner | Implemented — real PostgreSQL 16/18 CI tests |
-| PostgreSQL application query portability, boolean/aggregate semantics and atomic ticket numbering | In progress — OFF-19 stacked on OFF-18 |
+| PostgreSQL application query portability, boolean/aggregate semantics, atomic ticket numbering and opaque marker semantics | In progress — OFF-19 |
 | PostgreSQL real-engine auth, workspace, invitation, ticket, reporting and runtime tests | In progress — OFF-19 stacked on OFF-18 |
 | Customer-selectable email providers / SMTP | Not implemented |
 | Customer-configured OIDC / Entra ID / Cognito | Not implemented |
