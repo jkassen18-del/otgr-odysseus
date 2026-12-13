@@ -17,7 +17,7 @@ const APP_HTML = `<!doctype html>
 <title>Odysseus — OTGR</title>
 <style>
 :root{color-scheme:dark;--bg:#09090a;--sidebar:#0d0d0f;--surface:#111113;--surface-raised:#17171a;--surface-hover:#1d1d21;--line:#252529;--line-strong:#34343a;--text:#f4f4f5;--muted:#a1a1aa;--subtle:#71717a;--accent:#7779df;--accent-soft:rgba(119,121,223,.13);--green:#45bd8a;--amber:#d9a441;--red:#e16b70;--blue:#6ca6df;--font:Geist,Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:"Geist Mono","SFMono-Regular",Consolas,monospace;--radius:8px;font:13px/1.5 var(--font);background:var(--bg);color:var(--text);font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
-*{box-sizing:border-box}html,body{min-height:100%;margin:0}body{background:var(--bg)}button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #a5a6ff;outline-offset:2px}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{min-height:100%;margin:0}body{background:var(--bg)}button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #a5a6ff;outline-offset:2px}
 .app{min-height:100vh;display:grid;grid-template-columns:232px minmax(0,1fr)}.sidebar{height:100vh;position:sticky;top:0;display:flex;flex-direction:column;padding:18px 12px 14px;background:var(--sidebar);border-right:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:10px;padding:2px 9px 21px;color:var(--text);font-size:14px;font-weight:650;letter-spacing:-.035em}.brand-mark{width:25px;height:25px;border:1px solid #66666f;border-radius:7px;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff}
 .workspace-switch{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;margin:0 1px 22px;border:1px solid var(--line);border-radius:7px;background:#121215;text-align:left;color:var(--text)}.workspace-meta{min-width:0}.workspace-name{display:block;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.workspace-type{display:block;color:var(--subtle);font-size:10px;margin-top:1px}.chevron{color:var(--subtle);font-size:12px}.workspace-picker{position:relative;margin:0 1px 22px}.workspace-switch{width:100%;margin:0 1px;display:flex;align-items:center;justify-content:space-between;gap:8px}.workspace-menu{position:absolute;z-index:5;top:calc(100% + 5px);left:0;right:0;padding:5px;border:1px solid var(--line-strong);border-radius:7px;background:#151518;box-shadow:0 12px 30px rgba(0,0,0,.35)}.workspace-menu[hidden]{display:none}.workspace-option{display:block;width:100%;padding:8px 9px;border:0;border-radius:5px;background:transparent;color:#c9c9d0;text-align:left;font-size:11px}.workspace-option:hover,.workspace-option[aria-current=true]{background:#25252b;color:#fff}.workspace-option small{display:block;margin-top:2px;color:var(--subtle);font-size:9px}.signout{min-height:28px;padding:0 7px;font-size:10px;white-space:nowrap}
@@ -33,7 +33,7 @@ const APP_HTML = `<!doctype html>
 .backdrop{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.76);backdrop-filter:blur(3px)}.modal{width:min(480px,100%);padding:20px;border:1px solid #37373e;border-radius:10px;background:#141417;box-shadow:0 20px 70px rgba(0,0,0,.55);animation:modal-in .16s ease-out}.modal h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.025em}.modal-intro{margin:5px 0 18px;color:var(--muted);font-size:11px}.field{display:grid;gap:6px;margin:13px 0}.field label{color:#c4c4cc;font-size:11px;font-weight:500}.field input,.field textarea,.field select{width:100%;min-height:35px;padding:8px 10px;border:1px solid #37373e;border-radius:6px;background:#0c0c0e;color:var(--text);font-size:11px}.field textarea{min-height:96px;resize:vertical}.field input:focus,.field textarea:focus,.field select:focus{border-color:#8586e5;outline:1px solid rgba(119,121,223,.22)}.form-error{min-height:16px;color:#e58a8e;font-size:10px}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px;padding-top:14px;border-top:1px solid var(--line)}
 @keyframes modal-in{from{opacity:0;transform:translateY(5px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:900px){.app{grid-template-columns:190px minmax(0,1fr)}.content{padding:28px 20px}.topbar{padding:0 20px}.search-global{width:180px}}
-@media(max-width:700px){.app{display:block}.sidebar{display:none}.topbar{height:50px;padding:0 15px}.top-actions{gap:7px}.signout{padding:0 5px;font-size:9px}.search-global{width:min(43vw,220px)}.content{padding:25px 15px 40px}.mobile-nav{display:flex;align-items:center;gap:5px;padding:8px 14px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--sidebar)}.mobile-nav .nav-link{width:auto;white-space:nowrap}.mobile-workspace{display:block;min-height:30px;max-width:130px;padding:4px 7px;border:1px solid var(--line-strong);border-radius:5px;background:#151518;color:#d5d5dc;font-size:10px}.page-heading{align-items:flex-start}.page-heading h1{font-size:22px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric:nth-child(3){border-left:0;border-top:1px solid var(--line)}.metric:nth-child(4){border-top:1px solid var(--line)}.ticket-toolbar{align-items:flex-start;flex-direction:column}.list-search{width:100%}.tickets th:nth-child(4),.tickets td:nth-child(4){display:none}}
+@media(max-width:700px){.grid{grid-template-columns:1fr!important}.app{display:block}.sidebar{display:none}.topbar{height:50px;padding:0 15px}.top-actions{gap:7px}.signout{padding:0 5px;font-size:9px}.search-global{width:min(43vw,220px)}.content{padding:25px 15px 40px}.mobile-nav{display:flex;align-items:center;gap:5px;padding:8px 14px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--sidebar)}.mobile-nav .nav-link{width:auto;white-space:nowrap}.mobile-workspace{display:block;min-height:30px;max-width:130px;padding:4px 7px;border:1px solid var(--line-strong);border-radius:5px;background:#151518;color:#d5d5dc;font-size:10px}.page-heading{align-items:flex-start}.page-heading h1{font-size:22px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric:nth-child(3){border-left:0;border-top:1px solid var(--line)}.metric:nth-child(4){border-top:1px solid var(--line)}.ticket-toolbar{align-items:flex-start;flex-direction:column}.list-search{width:100%}.tickets th:nth-child(4),.tickets td:nth-child(4){display:none}}
 @media(max-width:420px){.topbar{gap:8px}.crumb{font-size:10px}.search-global{width:42vw}.page-heading{gap:10px}.page-heading .button{padding:0 9px}.metrics{margin-bottom:22px}.metric{padding:12px}.metric-value{font-size:20px}.tickets th,.tickets td{padding-left:9px;padding-right:9px}.tickets th:nth-child(3),.tickets td:nth-child(3){display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
@@ -50,8 +50,10 @@ const APP_HTML = `<!doctype html>
   </div>
   <div class="nav-label">Workspace</div>
   <nav class="nav" aria-label="Main navigation">
-    <a class="nav-link active" href="/" aria-current="page"><span class="nav-glyph">◫</span>Overview</a>
-    <a class="nav-link" href="#ticket-list"><span class="nav-glyph">≡</span>Tickets<span class="nav-count" id="nav-total">—</span></a>
+    <a class="nav-link active" href="#overview" data-view-link="overview" aria-current="page"><span class="nav-glyph">◫</span>Overview</a>
+    <a class="nav-link" href="#ticket-list" data-view-link="overview"><span class="nav-glyph">≡</span>Tickets<span class="nav-count" id="nav-total">—</span></a>
+    <a class="nav-link" href="#customers" data-view-link="customers"><span class="nav-glyph">◎</span>Customers</a>
+    <a class="nav-link" href="#reports" data-view-link="reports"><span class="nav-glyph">▥</span>Reports</a>
   </nav>
   <div class="sidebar-bottom"><strong>OFF THE GROUND RUNNING</strong>ODYSSEUS · SERVICE WORKSPACE</div>
 </aside>
@@ -65,10 +67,12 @@ const APP_HTML = `<!doctype html>
   </header>
   <nav class="mobile-nav" aria-label="Mobile navigation">
     <select class="mobile-workspace" id="mobile-workspace" aria-label="Switch workspace"><option value="">Workspace</option></select>
-    <a class="nav-link active" href="/" aria-current="page"><span class="nav-glyph">◫</span>Overview</a>
-    <a class="nav-link" href="#ticket-list"><span class="nav-glyph">≡</span>Tickets</a>
+    <a class="nav-link active" href="#overview" data-view-link="overview" aria-current="page"><span class="nav-glyph">◫</span>Overview</a>
+    <a class="nav-link" href="#ticket-list" data-view-link="overview"><span class="nav-glyph">≡</span>Tickets</a>
+    <a class="nav-link" href="#customers" data-view-link="customers">Customers</a>
+    <a class="nav-link" href="#reports" data-view-link="reports">Reports</a>
   </nav>
-  <section class="content">
+  <section class="content" id="view-overview">
     <div class="page-heading">
       <div><div class="eyebrow">Service workspace</div><h1>Overview</h1><p class="page-description" id="welcome">A live view of your team's service workload.</p></div>
       <button class="button button-primary" id="create" type="button"><span aria-hidden="true">＋</span> New ticket</button>
@@ -99,6 +103,36 @@ const APP_HTML = `<!doctype html>
       </div>
     </section>
     <p class="notice" id="notice" role="status" aria-live="polite"></p>
+  </section>
+  <section class="content" id="view-customers" hidden>
+    <div class="page-heading"><div><div class="eyebrow">Service workspace</div><h1>Customers</h1><p class="page-description">Manage the people and organizations linked to service requests.</p></div><button class="button button-primary" id="customer-toggle" type="button">＋ New customer</button></div>
+    <div class="ticket-panel">
+      <div class="ticket-toolbar"><strong>Customer directory</strong><input class="list-search" id="customer-search" type="search" placeholder="Search customers…" aria-label="Search customers"></div>
+      <div class="table-scroll"><table class="tickets"><thead><tr><th>Name</th><th>Email</th><th>Reference</th><th>Tickets</th></tr></thead><tbody id="customers"><tr><td colspan="4" class="empty">Loading customers…</td></tr></tbody></table></div>
+    </div>
+    <form id="customer-form" class="ticket-panel" style="margin-top:14px;padding:15px" hidden>
+      <div class="section-head"><h2>Add customer</h2><span class="section-meta">Customer details</span></div>
+      <div class="field"><label for="customer-name">Name</label><input id="customer-name" maxlength="160" required></div>
+      <div class="field"><label for="customer-email">Email address</label><input id="customer-email" type="email" maxlength="254"></div>
+      <div class="field"><label for="customer-reference">External reference</label><input id="customer-reference" maxlength="160"></div>
+      <p class="form-error" id="customer-error" role="alert"></p>
+      <div class="actions"><button class="button" id="customer-cancel" type="button">Cancel</button><button class="button button-primary" type="submit">Save customer</button></div>
+    </form>
+    <p class="notice" id="customers-notice" role="status" aria-live="polite"></p>
+  </section>
+  <section class="content" id="view-reports" hidden>
+    <div class="page-heading"><div><div class="eyebrow">Service workspace</div><h1>Reports</h1><p class="page-description">Live workload totals across every ticket in this workspace.</p></div><button class="button" id="reports-refresh" type="button">Refresh data</button></div>
+    <section class="metrics" aria-label="Workspace ticket totals">
+      <div class="metric"><span class="metric-label">Total tickets</span><strong class="metric-value" id="report-total">—</strong><div class="metric-note">All recorded tickets</div></div>
+      <div class="metric"><span class="metric-label">Open workload</span><strong class="metric-value" id="report-open">—</strong><div class="metric-note">Open, in progress and waiting</div></div>
+      <div class="metric"><span class="metric-label">Resolved</span><strong class="metric-value" id="report-resolved">—</strong><div class="metric-note">Resolved and closed</div></div>
+      <div class="metric"><span class="metric-label">Urgent</span><strong class="metric-value" id="report-urgent">—</strong><div class="metric-note">Urgent priority tickets</div></div>
+    </section>
+    <div class="grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+      <section class="ticket-panel"><div class="ticket-toolbar"><strong>By status</strong></div><table class="tickets"><thead><tr><th>Status</th><th>Tickets</th></tr></thead><tbody id="report-status"></tbody></table></section>
+      <section class="ticket-panel"><div class="ticket-toolbar"><strong>By priority</strong></div><table class="tickets"><thead><tr><th>Priority</th><th>Tickets</th></tr></thead><tbody id="report-priority"></tbody></table></section>
+    </div>
+    <p class="notice" id="reports-notice" role="status" aria-live="polite"></p>
   </section>
 </main>
 </div>
@@ -171,7 +205,18 @@ el("ticket-search").addEventListener("input",event=>{currentQuery=event.target.v
 el("global-search").addEventListener("input",event=>{currentQuery=event.target.value;el("ticket-search").value=currentQuery;renderRows()});
 async function load(){try{const pair=await Promise.all([api("/api/v1/session"),api("/api/v1/tickets?limit=50"),api("/api/v1/workspaces")]);const session=pair[0];el("workspace").textContent=session.organization.name;const workspaceSelect=el("mobile-workspace");workspaceSelect.replaceChildren();pair[2].data.forEach(workspace=>{const option=document.createElement("option");option.value=workspace.id;option.textContent=workspace.name;workspaceSelect.append(option)});workspaceSelect.value=session.organization.id;workspaceSelect.disabled=!session.can_switch_workspaces;el("signout").hidden=!session.can_switch_workspaces;const display=session.user.display_name||session.user.email;el("avatar").textContent=display.slice(0,2).toUpperCase();el("avatar").title=display;el("welcome").textContent="Signed in as "+display+" · Your team's service workload at a glance.";allTickets=pair[1].data;updateMetrics(allTickets);renderRows()}catch(error){message(error.message);const body=el("tickets");body.replaceChildren();const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=4;cell.className="empty";const strong=document.createElement("strong");strong.textContent="Unable to load tickets";const detail=document.createElement("p");detail.textContent="Refresh the page to retry. "+error.message;cell.append(strong,detail);row.append(cell);body.append(row)}}
 el("form").addEventListener("submit",async event=>{event.preventDefault();const button=el("form").querySelector('button[type="submit"]');button.disabled=true;button.textContent="Creating…";el("form-error").textContent="";try{await api("/api/v1/tickets",{method:"POST",body:JSON.stringify({title:el("title").value,description:el("description").value,priority:el("priority").value})});closeModal();message("Ticket created.");await load()}catch(error){el("form-error").textContent=error.message}finally{button.disabled=false;button.textContent="Create ticket"}});
-load();
+async function loadCustomers(){const body=el("customers");body.replaceChildren();try{const result=await api("/api/v1/customers");window.customerRows=result.data;renderCustomers()}catch(error){el("customers-notice").textContent=error.message}}
+function renderCustomers(){const body=el("customers");body.replaceChildren();const q=el("customer-search").value.trim().toLowerCase();const rows=(window.customerRows||[]).filter(c=>(c.name+" "+(c.email||"")+" "+(c.external_reference||"")).toLowerCase().includes(q));if(!rows.length){const row=document.createElement("tr");const cell=document.createElement("td");cell.colSpan=4;cell.className="empty";cell.textContent=q?"No matching customers.":"No customers yet. Add a customer to link them to tickets.";row.append(cell);body.append(row);return}for(const customer of rows){const row=document.createElement("tr");for(const value of [customer.name,customer.email||"—",customer.external_reference||"—",String(customer.ticket_count)]){const cell=document.createElement("td");cell.textContent=value;row.append(cell)}body.append(row)}}
+async function loadReports(){el("reports-notice").textContent="";try{const result=await api("/api/v1/reports/summary");const d=result.data;el("report-total").textContent=d.total;el("report-open").textContent=d.open;el("report-resolved").textContent=d.resolved;el("report-urgent").textContent=d.urgent;for(const [target,rows,key] of [["report-status",d.by_status,"status"],["report-priority",d.by_priority,"priority"]]){const body=el(target);body.replaceChildren();for(const item of rows){const row=document.createElement("tr");const label=document.createElement("td");label.textContent=item[key].replaceAll("_"," ");const count=document.createElement("td");count.textContent=item.count;row.append(label,count);body.append(row)}}}catch(error){el("reports-notice").textContent=error.message}}
+function showView(view){const selected=["customers","reports"].includes(view)?view:"overview";for(const name of ["overview","customers","reports"])el("view-"+name).hidden=name!==selected;document.querySelectorAll("[data-view-link]").forEach(link=>{const active=link.dataset.viewLink===selected;link.classList.toggle("active",active);if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current")});el("global-search").hidden=selected!=="overview";el("create").hidden=selected!=="overview";const label=selected==="overview"?"Overview":selected[0].toUpperCase()+selected.slice(1);document.querySelector(".crumb strong").textContent=label;if(selected==="customers")loadCustomers();if(selected==="reports")loadReports()}
+window.addEventListener("hashchange",()=>showView(location.hash.slice(1)==="ticket-list"?"overview":location.hash.slice(1)));
+document.querySelectorAll("[data-view-link]").forEach(link=>link.addEventListener("click",()=>showView(link.dataset.viewLink)));
+el("customer-toggle").addEventListener("click",()=>{el("customer-form").hidden=!el("customer-form").hidden;if(!el("customer-form").hidden)el("customer-name").focus()});
+el("customer-cancel").addEventListener("click",()=>{el("customer-form").reset();el("customer-form").hidden=true;el("customer-error").textContent=""});
+el("customer-search").addEventListener("input",renderCustomers);
+el("customer-form").addEventListener("submit",async event=>{event.preventDefault();const button=el("customer-form").querySelector('button[type="submit"]');button.disabled=true;el("customer-error").textContent="";try{await api("/api/v1/customers",{method:"POST",body:JSON.stringify({name:el("customer-name").value,email:el("customer-email").value,external_reference:el("customer-reference").value})});el("customer-form").reset();el("customer-form").hidden=true;await loadCustomers();el("customers-notice").textContent="Customer created."}catch(error){el("customer-error").textContent=error.message}finally{button.disabled=false}});
+el("reports-refresh").addEventListener("click",loadReports);
+showView(location.hash.slice(1));load();
 </script>
 </body>
 </html>`;
@@ -185,6 +230,17 @@ export function validateTicketPayload(value) {
   if (description.length > 10000) return { error: "Description must be 10,000 characters or fewer." };
   if (!VALID_PRIORITIES.has(priority)) return { error: "Priority must be low, normal, high, or urgent." };
   return { value: { title, description, priority } };
+}
+
+export function validateCustomerPayload(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { error: "A JSON object is required." };
+  const name = typeof value.name === "string" ? value.name.trim() : "";
+  const email = value.email === undefined || value.email === "" ? null : typeof value.email === "string" ? value.email.trim().toLowerCase() : "";
+  const externalReference = value.external_reference === undefined || value.external_reference === "" ? null : typeof value.external_reference === "string" ? value.external_reference.trim() : "";
+  if (!name || name.length > 160) return { error: "Name is required and must be 160 characters or fewer." };
+  if (email !== null && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) return { error: "Enter a valid email address of 254 characters or fewer." };
+  if (externalReference !== null && externalReference.length > 160) return { error: "External reference must be 160 characters or fewer." };
+  return { value: { name, email, external_reference: externalReference } };
 }
 
 export function isSameOrigin(request) {
@@ -295,6 +351,41 @@ async function api(request, env, member) {
     ]);
     if (!results?.[0]?.meta?.changes) return problem(401, "Session expired", "Sign in again before changing workspaces.");
     return json({ active_organization_id: membership.id, organization: membership });
+  }
+  if (url.pathname === "/api/v1/customers" && request.method === "GET") {
+    const result = await env.DB.prepare(
+      "SELECT c.id, c.name, c.email, c.external_reference, c.created_at, COUNT(t.id) AS ticket_count " +
+      "FROM customers c LEFT JOIN tickets t ON t.customer_id = c.id AND t.organization_id = c.organization_id " +
+      "WHERE c.organization_id = ? GROUP BY c.id ORDER BY c.name COLLATE NOCASE ASC LIMIT 500"
+    ).bind(member.organization_id).all();
+    return json({ data: result.results || [] });
+  }
+  if (url.pathname === "/api/v1/customers" && request.method === "POST") {
+    if (!isSameOrigin(request)) return problem(403, "Cross-origin request blocked", "Requests must originate from this Odysseus workspace.");
+    if (member.role === "viewer") return problem(403, "Insufficient permissions", "Workspace viewers cannot create customers.");
+    if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return problem(415, "Unsupported media type", "Send customer data as application/json.");
+    const raw = await request.text();
+    if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) return problem(413, "Payload too large", "Customer payloads are limited to 16 KB.");
+    let payload; try { payload = JSON.parse(raw); } catch { return problem(400, "Invalid JSON", "The request body must contain valid JSON."); }
+    const validated = validateCustomerPayload(payload);
+    if (validated.error) return problem(400, "Invalid customer", validated.error);
+    const id = crypto.randomUUID();
+    try {
+      await env.DB.prepare("INSERT INTO customers (id, organization_id, name, email, external_reference) VALUES (?, ?, ?, ?, ?)")
+        .bind(id, member.organization_id, validated.value.name, validated.value.email, validated.value.external_reference).run();
+    } catch (error) {
+      if (String(error?.message || "").includes("UNIQUE")) return problem(409, "Customer already exists", "A customer with this identity already exists in the workspace.");
+      throw error;
+    }
+    return json({ id, ...validated.value }, 201);
+  }
+  if (url.pathname === "/api/v1/reports/summary" && request.method === "GET") {
+    const [totals, statuses, priorities] = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('open','in_progress','waiting') THEN 1 ELSE 0 END) AS open, SUM(CASE WHEN status IN ('resolved','closed') THEN 1 ELSE 0 END) AS resolved, SUM(CASE WHEN priority = 'urgent' THEN 1 ELSE 0 END) AS urgent FROM tickets WHERE organization_id = ?").bind(member.organization_id).first(),
+      env.DB.prepare("SELECT status, COUNT(*) AS count FROM tickets WHERE organization_id = ? GROUP BY status ORDER BY status").bind(member.organization_id).all(),
+      env.DB.prepare("SELECT priority, COUNT(*) AS count FROM tickets WHERE organization_id = ? GROUP BY priority ORDER BY CASE priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'normal' THEN 3 ELSE 4 END").bind(member.organization_id).all()
+    ]);
+    return json({ data: { total: totals?.total || 0, open: totals?.open || 0, resolved: totals?.resolved || 0, urgent: totals?.urgent || 0, by_status: statuses.results || [], by_priority: priorities.results || [] } });
   }
   if (url.pathname === "/api/v1/tickets" && request.method === "GET") {
     const parsed = Number(url.searchParams.get("limit") || 25);
