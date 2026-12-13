@@ -5,20 +5,19 @@ on:
     branches: [main]
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: odysseus-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  validate:
-    name: Validate, test and audit
+  build:
+    name: Build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -26,10 +25,63 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
-      - name: Run repository checks
+      - name: Validate source and migrations
         run: npm run check
-      - name: Run unit tests
-        run: node --test
+      - name: Build Cloudflare Worker
+        run: npm run build
       - name: Check for accidentally committed credentials
         run: |
-          ! grep -RInE '(-----BEGIN (RSA|OPENSSH|EC) PRIVATE KEY-----|[A-Za-z0-9_-]{40,}\\.[A-Za-z0-9_-]{40,}\\.[A-Za-z0-9_-]{40,})' --exclude-dir=.git --exclude='*.md' .
+          ! grep -RInE '(-----BEGIN (RSA|OPENSSH|EC) PRIVATE KEY-----|[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{40,}\.[A-Za-z0-9_-]{40,})' --exclude-dir=.git --exclude-dir=node_modules --exclude='*.md' .
+
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Run unit tests
+        run: npm test
+
+  release:
+    name: Create release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout merged main
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Create versioned GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          latest="$(gh release list --limit 1 --json tagName --jq '.[0].tagName // empty')"
+          if [[ -z "$latest" ]]; then
+            version="$(node -p "require('./package.json').version")"
+            tag="v$version"
+          elif [[ "$latest" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            major="${BASH_REMATCH[1]}"
+            minor="${BASH_REMATCH[2]}"
+            patch="${BASH_REMATCH[3]}"
+            tag="v${major}.${minor}.$((10#$patch + 1))"
+          else
+            echo "Latest release tag '$latest' is not semantic version vMAJOR.MINOR.PATCH." >&2
+            exit 1
+          fi
+          archive="odysseus-$tag-source.tar.gz"
+          git archive --format=tar.gz --prefix="odysseus-$tag/" "$GITHUB_SHA" > "$archive"
+          gh release create "$tag" "$archive" \
+            --target "$GITHUB_SHA" \
+            --title "Odysseus $tag" \
+            --generate-notes
+          echo "Created release $tag from $GITHUB_SHA"
