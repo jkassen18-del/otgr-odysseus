@@ -1,61 +1,97 @@
 # Cloudflare deployment
 
-Odysseus runs as a Cloudflare Worker and stores tenant data in Cloudflare D1. Staging and production use separate D1 databases and separate Worker names.
+Odysseus runs as a Cloudflare Worker and stores tenant data in Cloudflare D1. Staging and production use separate Worker names and separate D1 databases.
 
-| Environment | Worker | D1 database | Deployment |
+| Environment | Worker | D1 database | URL |
 |---|---|---|---|
-| Local | odysseus-dev | local D1 emulator | Local development |
-| Staging | odysseus-staging | odysseus-staging | `https://staging-odysseus.offthegroundrunning.co.za` |
-| Production | odysseus-prod | odysseus-prod | `https://odysseus.offthegroundrunning.co.za` |
+| Staging | odysseus-staging | odysseus-staging | https://staging-odysseus.offthegroundrunning.co.za |
+| Production | odysseus-prod | odysseus-prod | https://odysseus.offthegroundrunning.co.za |
 
-Both custom hostnames are configured as Cloudflare Worker custom domains in `wrangler.jsonc`. Each environment has its own Worker and D1 database.
+Both custom hostnames are configured as Cloudflare Worker custom domains in `wrangler.jsonc`.
 
-## GitHub configuration
+## Release lifecycle
 
-Create these repository Actions secrets:
+### 1. Pull request validation
 
-- CLOUDFLARE_API_TOKEN: dedicated token scoped to Workers Scripts edit and D1 edit for this account.
-- CLOUDFLARE_ACCOUNT_ID: Cloudflare account identifier.
+Every pull request targeting `main` runs two independent required checks:
 
-Do not use a Global API Key. Do not commit either value. Protect the production GitHub Environment and require an independent reviewer where available.
+- **Build** — validates JavaScript and migration files, builds the Worker using the repository-pinned Wrangler version, and scans the source tree for accidentally committed credentials.
+- **Test** — runs the Node.js test suite.
 
-The deployment workflow applies pending D1 migrations before publishing the Worker. Migrations must remain backwards-compatible with the currently deployed code. Use expand/contract migrations for removals and renames.
+Configure branch protection or a repository ruleset for `main` to require both **Build** and **Test** status checks. Also enable **Require a pull request before merging** and disable direct pushes where practical. This repository workflow cannot enforce those repository-level settings by itself.
 
-## Cloudflare Access (compatibility path)
+### 2. Post-merge validation and release
+
+A push to `main` runs Build and Test again. Only after both jobs pass does the release job:
+
+1. Determine the next patch version from the latest semantic-version GitHub release (the first release uses `package.json`'s version).
+2. Create a version tag and GitHub release against the exact merged commit.
+3. Generate release notes and attach a source archive.
+
+A failed build or test does not create a release. Deployments always use a published release tag, not an arbitrary branch head.
+
+### 3. Request a deployment
+
+Open **GitHub → Actions → Deploy Odysseus → Run workflow**.
+
+The dispatch form contains:
+
+- **Environment:** `staging` or `production`.
+- **Comment:** a required reason or change summary recorded in the deployment run summary.
+
+Starting the workflow creates a GitHub deployment associated with the selected Environment. The workflow resolves the latest published release and waits at the Environment protection gate before executing deployment steps.
+
+### 4. Review and approve
+
+Configure GitHub Environments under **Settings → Environments**:
+
+- Create an Environment named exactly `staging`.
+- Create an Environment named exactly `production`.
+- Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as Environment secrets in both environments.
+- Configure required reviewers for `production`. Add staging reviewers too if staging deployments should require approval.
+- Prevent self-review for production where the repository's GitHub plan/settings support it.
+
+When protection rules require approval, the run pauses and GitHub displays **Review deployments**. An authorised reviewer can approve or reject the selected target. A rejected or unapproved deployment does not run the migration or publish the Worker.
+
+The Cloudflare API token should be dedicated to this deployment and scoped to the required account's Workers Scripts and D1 permissions. Never use a Global API Key.
+
+### 5. Deployment execution
+
+After approval, the workflow:
+
+1. Checks out the latest published release tag.
+2. Applies pending migrations to the selected environment's D1 database using Wrangler's remote migration command.
+3. Deploys the Worker using the matching Wrangler environment.
+4. Retries the environment's `/healthz` endpoint and fails if it cannot be reached.
+5. Publishes the release tag, commit, requester, deployment comment and live URL in the GitHub Actions run summary. The GitHub deployment also links to the environment URL.
+
+The deploy workflow is serialised per environment so two staging deployments or two production deployments cannot overlap. Staging and production may deploy independently.
+
+## Cloudflare Access compatibility
 
 For the existing OTGR workspace, keep the Cloudflare Access self-hosted application and allow policy during the migration. New users can use Odysseus email registration and password sign-in without joining the owner's Access tenant. Configure these Worker variables only when retaining Access compatibility:
 
-- ACCESS_TEAM_DOMAIN: Cloudflare Zero Trust team domain, without the https scheme.
-- ACCESS_AUD: Access application's audience tag.
+- `ACCESS_TEAM_DOMAIN`: Cloudflare Zero Trust team domain, without the https scheme.
+- `ACCESS_AUD`: Access application's audience tag.
 
-The Worker validates the signed Cf-Access-Jwt-Assertion JWT, including signature, issuer, audience and expiry. It then resolves the verified email to an active Odysseus membership. Authenticated users without a workspace membership are denied. Do not remove this check or make tenant selection client-controlled.
+The Worker validates the signed `Cf-Access-Jwt-Assertion` JWT, including signature, issuer, audience and expiry. It then resolves the verified email to an active Odysseus membership. Authenticated users without a workspace membership are denied. Do not remove this check or make tenant selection client-controlled.
 
-For the existing OTGR workspace only, bootstrap or preserve its organization, user and owner membership using parameterized SQL through the D1 console or a controlled admin process. Use UUIDs and the exact email asserted by Cloudflare Access. New organizations should use the verified public registration flow; do not create an alternate SQL bootstrap for ordinary customers.
+## Database and migration safeguards
 
-## First deployment
+Each environment has a separate persistent D1 database. Migrations run before Worker publication and must remain backwards-compatible with the currently deployed code. Use expand/contract migrations for removals and renames.
 
-1. Add the GitHub secrets above to both GitHub Environments.
-2. Retain the Cloudflare Access application and its `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` variables only for the existing OTGR compatibility path. New standalone accounts authenticate directly with Odysseus sessions.
-3. Merge changes to `main`. Pull requests run build and test checks; a successful post-merge validation creates the next numbered release.
-4. Start **Deploy to staging** manually from GitHub Actions. It selects the latest numbered release, pauses for the protected staging Environment review, then deploys after approval.
-5. Verify `https://staging-odysseus.offthegroundrunning.co.za` and complete the first-workspace bootstrap against the staging database.
-6. After staging validation, start **Deploy to production** manually. Review and approve the protected production Environment before it deploys the latest numbered release.
-
-Health endpoint: `/healthz`. It returns service status only and is used by each deployment workflow to verify the actual custom hostname.
-
-## Data and first-time setup
-
-Each environment receives schema migrations before its Worker is deployed. Migrations create application tables; they do not insert demo records. Staging and production D1 databases are separate and persistent. Normal deployments never seed, truncate, copy, or replace workspace data. Create the initial organization, owner identity and membership using the controlled bootstrap procedure in [First Workspace Bootstrap](first-workspace.md). After that, create and manage real customers and tickets in the application.
-
-The custom domains are declared as Cloudflare Worker custom domains in `wrangler.jsonc`; Wrangler provisions or updates the associated Cloudflare DNS/custom-domain configuration during deployment. Ensure the zone `offthegroundrunning.co.za` is active in the configured Cloudflare account.
-
-## Operational safeguards
-
-- Keep staging and production D1 IDs separate.
-- Never use production D1 for local development or previews.
+- Never point staging at production D1 or use production D1 for local development.
 - Review every migration before merge; destructive migrations must not run automatically.
-- Monitor Worker logs and D1 metrics in Cloudflare.
-- Roll back Worker code only after checking schema compatibility. Worker rollback does not reverse D1 data changes.
+- Normal deployments never seed, truncate, copy or replace workspace data.
+- Worker rollback does not reverse D1 data changes. Verify schema compatibility before rolling back Worker code.
+- Production migrations and deployments are executed only after the protected production Environment approval.
 
+## Transactional email
 
-## Transactional email\n\nConfigure the following for each Worker environment before enabling public registration:\n\n- `RESEND_API_KEY` as a Worker secret.\n- `AUTH_EMAIL_FROM` as a verified sender identity (for example, an address on your authenticated sending subdomain).\n- `APP_BASE_URL` as the exact public origin for that environment; it is declared in `wrangler.jsonc`.\n\nThe application sends email verification through Resend with a bounded request timeout. Do not deploy or test against live recipients until the sender domain's SPF/DKIM records and the Resend account are verified. Use an allowlisted test recipient in staging.\n
+Configure the following as Worker secrets/variables for each environment before enabling public registration:
+
+- `RESEND_API_KEY` as a Worker secret.
+- `AUTH_EMAIL_FROM` as a verified sender identity.
+- `APP_BASE_URL` as the exact public origin for that environment; it is declared in `wrangler.jsonc`.
+
+Do not deploy or test against live recipients until the sender domain's SPF/DKIM records and the Resend account are verified. Use an allowlisted test recipient in staging.
